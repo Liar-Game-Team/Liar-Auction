@@ -28,6 +28,7 @@ public final class AuctionPanel extends JPanel {
     private final JLabel bidderLabel = new JLabel("최고 입찰자: -", SwingConstants.CENTER);
     private final JLabel timeLabel = new JLabel("남은 시간: -", SwingConstants.CENTER);
     private final JLabel noticeLabel = new JLabel(" ", SwingConstants.CENTER);
+    private final ArtworkCanvas artworkCanvas = new ArtworkCanvas();
     private final Map<Integer, JButton> bidButtons = new LinkedHashMap<>();
 
     public AuctionPanel(Consumer<Message> sender) {
@@ -47,15 +48,19 @@ public final class AuctionPanel extends JPanel {
         noticeLabel.setForeground(Theme.GOLD_LIGHT);
         noticeLabel.setFont(Theme.BOLD.deriveFont(16f));
 
-        JPanel card = new JPanel(new GridLayout(6, 1, 4, 4));
+        JPanel card = new JPanel(new BorderLayout(4, 4));
         card.setBackground(Theme.CARD);
         card.setBorder(Theme.frameBorder());
-        card.add(titleLabel);
-        card.add(artistLabel);
-        card.add(priceLabel);
-        card.add(bidderLabel);
-        card.add(timeLabel);
-        card.add(noticeLabel);
+        JPanel details = new JPanel(new GridLayout(6, 1, 4, 4));
+        details.setBackground(Theme.CARD);
+        details.add(titleLabel);
+        details.add(artistLabel);
+        details.add(priceLabel);
+        details.add(bidderLabel);
+        details.add(timeLabel);
+        details.add(noticeLabel);
+        card.add(artworkCanvas, BorderLayout.CENTER);
+        card.add(details, BorderLayout.SOUTH);
         add(card, BorderLayout.CENTER);
 
         JPanel buttons = Theme.clear(new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 6)));
@@ -71,6 +76,7 @@ public final class AuctionPanel extends JPanel {
 
     /** {@code START_ROUND} */
     public void showArtwork(String title, String artist, int startPrice) {
+        artworkCanvas.showArtwork(title, artist);
         titleLabel.setText(title);
         artistLabel.setText(artist);
         priceLabel.setText("현재가: " + GameConfig.money(startPrice));
@@ -105,6 +111,7 @@ public final class AuctionPanel extends JPanel {
     }
 
     public void clear() {
+        artworkCanvas.clear();
         titleLabel.setText("-");
         artistLabel.setText("-");
         priceLabel.setText("현재가: -");
