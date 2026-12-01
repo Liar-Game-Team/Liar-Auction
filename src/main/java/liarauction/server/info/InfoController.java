@@ -71,10 +71,6 @@ public final class InfoController {
         for (PlayerState player : game.players()) {
             sendItems(player);
         }
-        // 후반 첫 라운드에 "갑자기" 히든 미션을 준다. 브레이크타임 단계(#34)가 생기면 거기서 assignMissions()를 불러도 된다
-        if (game.round() == game.breakAfterRound() + 1) {
-            assignMissions();
-        }
     }
 
     /**

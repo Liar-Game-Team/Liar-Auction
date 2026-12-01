@@ -142,6 +142,7 @@ public final class RoundPhaseTimer implements AutoCloseable {
             case RUMOR -> enterPhase(Phase.NEGOTIATION);
             case NEGOTIATION -> enterPhase(Phase.AUCTION);
             case AUCTION -> finishAuctionPhase();
+            case BREAK_TIME -> startNextRound();
             default -> throw new IllegalStateException("예상하지 못한 단계: " + game.phase());
         }
     }
@@ -164,7 +165,11 @@ public final class RoundPhaseTimer implements AutoCloseable {
         resultPending = false;
         resultTimeout = null;
         if (game.hasNextRound()) {
-            startNextRound();
+            if (game.round() == game.breakAfterRound()) {
+                enterPhase(Phase.BREAK_TIME);
+            } else {
+                startNextRound();
+            }
         } else {
             game.finish();
             generation++;
