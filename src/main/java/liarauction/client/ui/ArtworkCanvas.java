@@ -10,6 +10,7 @@ import java.util.function.LongSupplier;
 import javax.swing.JPanel;
 import javax.swing.Timer;
 import liarauction.common.ArtworkCatalog;
+import liarauction.common.PixelDrawing;
 
 /** 작품의 공개 이미지. 등급과 실제 가치는 사용하지 않는다. */
 final class ArtworkCanvas extends JPanel {
@@ -21,6 +22,7 @@ final class ArtworkCanvas extends JPanel {
         new Color(0x2F3556), new Color(0xD1AA80), new Color(0x628A98), new Color(0x9A846C)
     };
     private int artworkIndex = -1;
+    private PixelDrawing playerDrawing;
     private final LongSupplier nanoTime;
     private final Timer revealTimer;
     private long revealStarted;
@@ -43,9 +45,20 @@ final class ArtworkCanvas extends JPanel {
     }
 
     void showArtwork(String title, String artist) {
+        playerDrawing = null;
         artworkIndex = ArtworkCatalog.ENTRIES.indexOf(new ArtworkCatalog.Entry(title, artist));
+        startReveal(artworkIndex >= 0);
+    }
+
+    void showDrawing(PixelDrawing drawing) {
+        playerDrawing = Objects.requireNonNull(drawing, "drawing");
+        artworkIndex = -1;
+        startReveal(true);
+    }
+
+    private void startReveal(boolean hasArtwork) {
         revealStarted = nanoTime.getAsLong();
-        if (artworkIndex >= 0) {
+        if (hasArtwork) {
             revealTimer.restart();
         } else {
             revealTimer.stop();
@@ -56,13 +69,14 @@ final class ArtworkCanvas extends JPanel {
     void clear() {
         revealTimer.stop();
         artworkIndex = -1;
+        playerDrawing = null;
         repaint();
     }
 
     @Override
     protected void paintComponent(Graphics graphics) {
         super.paintComponent(graphics);
-        if (artworkIndex < 0 || getWidth() <= 0 || getHeight() <= 0) {
+        if ((artworkIndex < 0 && playerDrawing == null) || getWidth() <= 0 || getHeight() <= 0) {
             return;
         }
         Graphics2D g = (Graphics2D) graphics.create();
@@ -72,14 +86,18 @@ final class ArtworkCanvas extends JPanel {
             int height = width * 3 / 4;
             g.translate((getWidth() - width) / 2, (getHeight() - height) / 2);
             g.scale(width / 240.0, height / 180.0);
-            g.setColor(SKY[artworkIndex]);
-            g.fillRect(0, 0, 240, 180);
-            if (artworkIndex < 4 || (artworkIndex >= 8 && artworkIndex < 12)) {
-                paintLandscape(g, artworkIndex);
-            } else if (artworkIndex < 8) {
-                paintStillLife(g, artworkIndex - 4);
+            if (playerDrawing != null) {
+                PixelCanvas.paintDrawing(g, playerDrawing, 240, 180);
             } else {
-                paintAbstract(g, artworkIndex - 12);
+                g.setColor(SKY[artworkIndex]);
+                g.fillRect(0, 0, 240, 180);
+                if (artworkIndex < 4 || (artworkIndex >= 8 && artworkIndex < 12)) {
+                    paintLandscape(g, artworkIndex);
+                } else if (artworkIndex < 8) {
+                    paintStillLife(g, artworkIndex - 4);
+                } else {
+                    paintAbstract(g, artworkIndex - 12);
+                }
             }
             long elapsed = Math.max(0, nanoTime.getAsLong() - revealStarted);
             int coverHeight = (int) (180 * Math.max(0.0, 1.0 - (double) elapsed / REVEAL_NANOS));

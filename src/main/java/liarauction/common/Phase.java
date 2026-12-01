@@ -13,6 +13,7 @@ public enum Phase {
     /** 최대 시간. 입찰이 끊기면 {@link GameConfig#BID_IDLE_SECONDS} 뒤 낙찰 */
     AUCTION("경매", 20),
     BREAK_TIME("브레이크타임", 60),
+    BREAK_VOTE("작품 투표", 30),
     /** 게임 종료 */
     GAME_OVER("종료", 0);
 

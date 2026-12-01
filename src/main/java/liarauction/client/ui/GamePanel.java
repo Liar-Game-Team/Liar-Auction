@@ -1,6 +1,7 @@
 package liarauction.client.ui;
 
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.LayoutManager;
@@ -13,6 +14,7 @@ import javax.swing.SwingUtilities;
 import liarauction.common.GameConfig;
 import liarauction.common.Message;
 import liarauction.common.Phase;
+import liarauction.common.PixelDrawing;
 import liarauction.common.Protocol;
 
 /**
@@ -29,6 +31,9 @@ public final class GamePanel extends JPanel {
 
     private final StatusPanel status = new StatusPanel();
     private final AuctionPanel auction;
+    private final DrawingPanel drawing;
+    private final CardLayout stageCards = new CardLayout();
+    private final JPanel stageContent = Theme.clear(new JPanel(stageCards));
     private final InfoPanel info;
     private final ChatPanel chat;
     /** 떠 있는 채팅창 (#39) */
@@ -41,11 +46,15 @@ public final class GamePanel extends JPanel {
     private final List<ResultDialog.PlayerRow> resultPlayers = new ArrayList<>();
     private final List<ResultDialog.ArtworkRow> resultArtworks = new ArrayList<>();
     private String myName = "";
+    private int currentRound;
 
     public GamePanel(Consumer<Message> sender) {
         super(new BorderLayout());
         Theme.clear(this);
         auction = new AuctionPanel(sender);
+        drawing = new DrawingPanel(sender);
+        stageContent.add(auction, "auction");
+        stageContent.add(drawing, "drawing");
         info = new InfoPanel(sender);
         floatingChat = new FloatingChat(sender);
         chat = floatingChat.chat();
@@ -56,7 +65,7 @@ public final class GamePanel extends JPanel {
         // 가운데: 위에는 진행자, 아래에는 경매 작품 카드
         JPanel stage = Theme.clear(new JPanel(new BorderLayout(0, 8)));
         stage.add(host, BorderLayout.NORTH);
-        stage.add(auction, BorderLayout.CENTER);
+        stage.add(stageContent, BorderLayout.CENTER);
         board.add(stage, BorderLayout.CENTER);
         board.add(info, BorderLayout.EAST);
 
@@ -120,6 +129,8 @@ public final class GamePanel extends JPanel {
 
     public void startGame(String myName, List<String> players, int startCash, int totalRounds) {
         this.myName = myName;
+        currentRound = 0;
+        stageCards.show(stageContent, "auction");
         resultPlayers.clear();
         resultArtworks.clear();
         auction.clear();
@@ -147,8 +158,9 @@ public final class GamePanel extends JPanel {
             switch (msg.command()) {
                 case Protocol.BROADCAST_CHAT -> chat.addChat(msg.arg(0), msg.arg(1));
                 case Protocol.START_ROUND -> {
-                    status.setRound(msg.intArg(0));
-                    info.setRound(msg.intArg(0));
+                    currentRound = msg.intArg(0);
+                    status.setRound(currentRound);
+                    info.setRound(currentRound);
                     auction.showArtwork(msg.arg(1), msg.arg(2), msg.intArg(3));
                     info.addLine("--- 라운드 " + msg.arg(0) + " ---");
                 }
@@ -160,7 +172,12 @@ public final class GamePanel extends JPanel {
                     auction.setAuctionPhase(phase, secondsRemaining);
                     // 협상 때는 채팅창을 펼치고, 경매가 시작되면 입찰 버튼을 가리지 않게 접는다
                     if (phase != lastPhase) {
-                        if (phase == Phase.NEGOTIATION) {
+                        if (phase == Phase.BREAK_TIME) {
+                            drawing.beginDrawing();
+                            stageCards.show(stageContent, "drawing");
+                        } else if (phase == Phase.REVEAL) {
+                            stageCards.show(stageContent, "auction");
+                        } else if (phase == Phase.NEGOTIATION) {
                             floatingChat.expand();
                         } else if (phase == Phase.AUCTION) {
                             floatingChat.collapse();
@@ -175,12 +192,25 @@ public final class GamePanel extends JPanel {
                     info.showMission(msg.arg(0));
                     chat.addSystem("히든 미션을 받았습니다. 오른쪽 위에서 확인하세요 (나만 보임)");
                 }
+                case Protocol.DRAWING_VOTE_START -> drawing.beginVoting(msg.intArg(0));
+                case Protocol.DRAWING_CANDIDATE -> drawing.addCandidate(msg.arg(0), new PixelDrawing(msg.arg(1)));
+                case Protocol.DRAWING_RESULT -> {
+                    drawing.showNotice(msg.arg(0));
+                    chat.addSystem(msg.arg(0));
+                }
+                case Protocol.ROUND_DRAWING -> {
+                    if (msg.intArg(0) != currentRound) {
+                        throw new IllegalArgumentException("그림 라운드가 일치하지 않습니다");
+                    }
+                    auction.showDrawing(new PixelDrawing(msg.arg(1)));
+                }
                 case Protocol.UPDATE_BID -> auction.updateBid(msg.arg(0), msg.intArg(1));
                 case Protocol.BID_REJECT -> auction.showNotice("입찰 거부: " + msg.arg(0));
                 case Protocol.ROUND_END -> auction.showRoundEnd(msg.arg(0), msg.intArg(1));
                 case Protocol.UPDATE_CASH -> status.setCash(msg.arg(0), msg.intArg(1));
                 case Protocol.PLAYER_LEFT -> {
                     status.removePlayer(msg.arg(0));
+                    drawing.removeCandidate(msg.arg(0));
                     chat.addSystem(msg.arg(0) + " 님이 나갔습니다. 남은 사람끼리 계속합니다");
                 }
                 case Protocol.RESULT_PLAYER -> resultPlayers.add(ResultDialog.PlayerRow.from(msg));

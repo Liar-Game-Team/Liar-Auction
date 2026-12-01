@@ -45,6 +45,10 @@ public final class Protocol {
     public static final String REQ_READY = "REQ_READY";
     /** {@code REQ_START} 방장만, 2명 이상이고 나머지가 모두 준비했을 때 게임 시작 */
     public static final String REQ_START = "REQ_START";
+    /** {@code REQ_DRAWING|pixels} 16×16 픽셀 그림 제출 */
+    public static final String REQ_DRAWING = "REQ_DRAWING";
+    /** {@code REQ_DRAWING_VOTE|artist} 투표할 작품의 제출자 */
+    public static final String REQ_DRAWING_VOTE = "REQ_DRAWING_VOTE";
 
     // ===== Server -> Client =====
 
@@ -105,6 +109,14 @@ public final class Protocol {
     public static final String GAME_OVER = "GAME_OVER";
     /** {@code ERROR|reason} 잘못된 요청 등 */
     public static final String ERROR = "ERROR";
+    /** {@code DRAWING_VOTE_START|count} 투표 시작과 후보 수 */
+    public static final String DRAWING_VOTE_START = "DRAWING_VOTE_START";
+    /** {@code DRAWING_CANDIDATE|artist|pixels} 투표 후보 */
+    public static final String DRAWING_CANDIDATE = "DRAWING_CANDIDATE";
+    /** {@code DRAWING_RESULT|text} 제출·투표 확인 또는 결과 */
+    public static final String DRAWING_RESULT = "DRAWING_RESULT";
+    /** {@code ROUND_DRAWING|roundNum|pixels} 선정된 그림의 공개 이미지 */
+    public static final String ROUND_DRAWING = "ROUND_DRAWING";
 
     // ===== 인자 값 =====
 
@@ -125,6 +137,8 @@ public final class Protocol {
             Map.entry(REQ_LEAVE_ROOM, 0),
             Map.entry(REQ_READY, 1),
             Map.entry(REQ_START, 0),
+            Map.entry(REQ_DRAWING, 1),
+            Map.entry(REQ_DRAWING_VOTE, 1),
             Map.entry(LOGIN_OK, 1),
             Map.entry(LOGIN_FAIL, 1),
             Map.entry(ROOM_LIST, 1),
@@ -147,6 +161,10 @@ public final class Protocol {
             Map.entry(RESULT_PLAYER, 9),
             Map.entry(RESULT_ARTWORK, 6),
             Map.entry(GAME_OVER, 2),
+            Map.entry(DRAWING_VOTE_START, 1),
+            Map.entry(DRAWING_CANDIDATE, 2),
+            Map.entry(DRAWING_RESULT, 1),
+            Map.entry(ROUND_DRAWING, 2),
             Map.entry(ERROR, 1));
 
     /** 정의된 메시지인지. */

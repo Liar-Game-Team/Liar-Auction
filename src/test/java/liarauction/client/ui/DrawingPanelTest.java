@@ -1,0 +1,88 @@
+package liarauction.client.ui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.event.MouseEvent;
+import java.util.concurrent.atomic.AtomicReference;
+import javax.swing.JButton;
+import javax.swing.SwingUtilities;
+import liarauction.common.Message;
+import liarauction.common.PixelDrawing;
+import liarauction.common.Protocol;
+import org.junit.jupiter.api.Test;
+
+class DrawingPanelTest {
+    @Test
+    void submitsDrawnPixelsAndVotesForSelectedCandidate() throws Exception {
+        AtomicReference<Message> sent = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            DrawingPanel panel = new DrawingPanel(sent::set);
+            panel.beginDrawing();
+            PixelCanvas canvas = find(panel, PixelCanvas.class);
+            canvas.setSize(256, 256);
+            canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED, 0, 0, 5, 5, 1, false));
+            button(panel, "그림 제출").doClick();
+            assertEquals(Message.of(Protocol.REQ_DRAWING, "1" + "0".repeat(255)), sent.get());
+
+            panel.beginVoting(1);
+            panel.addCandidate("alice", new PixelDrawing("2" + "0".repeat(255)));
+            button(panel, "alice").doClick();
+            assertEquals(Message.of(Protocol.REQ_DRAWING_VOTE, "alice"), sent.get());
+            panel.removeCandidate("alice");
+            assertFalse(containsButton(panel, "alice"));
+        });
+    }
+
+    private static JButton button(Container parent, String text) {
+        JButton result = findButton(parent, text);
+        if (result == null) {
+            throw new AssertionError("버튼 없음: " + text);
+        }
+        return result;
+    }
+
+    private static boolean containsButton(Container parent, String text) {
+        return findButton(parent, text) != null;
+    }
+
+    private static JButton findButton(Container parent, String text) {
+        for (Component component : parent.getComponents()) {
+            if (component instanceof JButton b && b.getText().equals(text)) {
+                return b;
+            }
+            if (component instanceof Container nested) {
+                JButton result = findButton(nested, text);
+                if (result != null) {
+                    return result;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static <T extends Component> T find(Container parent, Class<T> type) {
+        T result = findOrNull(parent, type);
+        if (result == null) {
+            throw new AssertionError("컴포넌트 없음: " + type.getName());
+        }
+        return result;
+    }
+
+    private static <T extends Component> T findOrNull(Container parent, Class<T> type) {
+        for (Component component : parent.getComponents()) {
+            if (type.isInstance(component)) {
+                return type.cast(component);
+            }
+            if (component instanceof Container nested) {
+                T result = findOrNull(nested, type);
+                if (result != null) {
+                    return result;
+                }
+            }
+        }
+        return null;
+    }
+}

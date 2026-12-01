@@ -14,6 +14,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import liarauction.common.GameConfig;
 import liarauction.common.Message;
+import liarauction.common.PixelDrawing;
 import liarauction.common.Phase;
 import liarauction.common.Protocol;
 
@@ -91,6 +92,10 @@ public final class AuctionPanel extends JPanel {
         priceLabel.setText("현재가: " + GameConfig.money(price));
         bidderLabel.setText("최고 입찰자: " + bidder);
         noticeLabel.setText(" ");
+    }
+
+    public void showDrawing(PixelDrawing drawing) {
+        artworkCanvas.showDrawing(drawing);
     }
 
     /** {@code PHASE} */
