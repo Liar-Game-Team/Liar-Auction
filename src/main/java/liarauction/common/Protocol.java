@@ -84,7 +84,7 @@ public final class Protocol {
     public static final String ITEMS = "ITEMS";
     /** {@code ITEM_RESULT|item|infoText} 개인 아이템 사용 결과 */
     public static final String ITEM_RESULT = "ITEM_RESULT";
-    /** {@code MISSION|text} 히든 미션, 본인에게만 (후반 첫 라운드에 1인당 1개) */
+    /** {@code MISSION|text} 브레이크타임의 히든 미션, 본인에게만 1인당 1개 */
     public static final String MISSION = "MISSION";
     /** {@code RUMOR|infoText} 플레이어별 소문 */
     public static final String RUMOR = "RUMOR";

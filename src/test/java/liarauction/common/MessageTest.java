@@ -72,6 +72,27 @@ class MessageTest {
     }
 
     @Test
+    void multiplayerBreakAndDrawingMessagesRoundTrip() {
+        String pixels = "123456" + "0".repeat(250);
+        List<Message> messages = List.of(
+                Message.of(Protocol.ROOM_STATE, "alice", "alice,bob", "bob"),
+                Message.of(Protocol.PHASE, Phase.BREAK_TIME.name(), 60),
+                Message.of(Protocol.PHASE, Phase.BREAK_VOTE.name(), 30),
+                Message.of(Protocol.MISSION, "비밀 임무"),
+                Message.of(Protocol.REQ_DRAWING, pixels),
+                Message.of(Protocol.REQ_DRAWING_VOTE, "alice"),
+                Message.of(Protocol.DRAWING_VOTE_START, 2),
+                Message.of(Protocol.DRAWING_CANDIDATE, "alice", pixels),
+                Message.of(Protocol.DRAWING_RESULT, "선정되었습니다"),
+                Message.of(Protocol.ROUND_DRAWING, 5, pixels));
+        for (Message message : messages) {
+            assertEquals(message, Message.parse(message.encode()));
+        }
+        assertThrows(IllegalArgumentException.class, () -> Message.parse("DRAWING_CANDIDATE|alice"));
+        assertThrows(IllegalArgumentException.class, () -> Message.parse("REQ_DRAWING_VOTE"));
+    }
+
+    @Test
     void intArgNotNumber() {
         assertThrows(IllegalArgumentException.class, () -> Message.parse("REQ_BID|abc").intArg(0));
     }
