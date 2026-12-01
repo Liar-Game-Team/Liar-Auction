@@ -5,11 +5,15 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.util.Objects;
+import java.util.function.LongSupplier;
 import javax.swing.JPanel;
+import javax.swing.Timer;
 import liarauction.common.ArtworkCatalog;
 
 /** 작품의 공개 이미지. 등급과 실제 가치는 사용하지 않는다. */
 final class ArtworkCanvas extends JPanel {
+    private static final long REVEAL_NANOS = 1_200_000_000L;
     private static final Color[] SKY = {
         new Color(0x263B62), new Color(0x667684), new Color(0xE2B76B), new Color(0xC37164),
         new Color(0xD5C2A6), new Color(0x9FB3BD), new Color(0xBA9B7B), new Color(0xD7BD8F),
@@ -17,18 +21,40 @@ final class ArtworkCanvas extends JPanel {
         new Color(0x2F3556), new Color(0xD1AA80), new Color(0x628A98), new Color(0x9A846C)
     };
     private int artworkIndex = -1;
+    private final LongSupplier nanoTime;
+    private final Timer revealTimer;
+    private long revealStarted;
 
     ArtworkCanvas() {
+        this(System::nanoTime);
+    }
+
+    ArtworkCanvas(LongSupplier nanoTime) {
+        this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
+        revealTimer = new Timer(40, null);
+        revealTimer.addActionListener(event -> {
+            if (this.nanoTime.getAsLong() - revealStarted >= REVEAL_NANOS) {
+                revealTimer.stop();
+            }
+            repaint();
+        });
         setOpaque(false);
         setPreferredSize(new Dimension(200, 150));
     }
 
     void showArtwork(String title, String artist) {
         artworkIndex = ArtworkCatalog.ENTRIES.indexOf(new ArtworkCatalog.Entry(title, artist));
+        revealStarted = nanoTime.getAsLong();
+        if (artworkIndex >= 0) {
+            revealTimer.restart();
+        } else {
+            revealTimer.stop();
+        }
         repaint();
     }
 
     void clear() {
+        revealTimer.stop();
         artworkIndex = -1;
         repaint();
     }
@@ -54,6 +80,14 @@ final class ArtworkCanvas extends JPanel {
                 paintStillLife(g, artworkIndex - 4);
             } else {
                 paintAbstract(g, artworkIndex - 12);
+            }
+            long elapsed = Math.max(0, nanoTime.getAsLong() - revealStarted);
+            int coverHeight = (int) (180 * Math.max(0.0, 1.0 - (double) elapsed / REVEAL_NANOS));
+            if (coverHeight > 0) {
+                g.setColor(new Color(0xF5F2E9));
+                g.fillRect(0, 0, 240, coverHeight);
+                g.setColor(new Color(0xCDC7B9));
+                g.drawLine(0, coverHeight - 1, 240, coverHeight - 1);
             }
         } finally {
             g.dispose();
