@@ -7,7 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.HashMap;
+import java.util.HashSet;
 import liarauction.common.Artwork;
+import liarauction.common.ArtworkCatalog;
 import liarauction.common.GameConfig;
 import liarauction.common.Grade;
 import org.junit.jupiter.api.Test;
@@ -45,6 +50,11 @@ class ArtworkDeckFactoryTest {
                 assertTrue(deck.stream().filter(a -> a.grade() == grade).count() >= grade.count(),
                         players + "명 덱에 " + grade + "가 기본 개수 이상");
             }
+            assertEquals(players == 5 ? 2 : 3,
+                    deck.stream().filter(a -> a.grade() == Grade.MASTERPIECE).count());
+            assertEquals(players == 5 ? 4 : 5,
+                    deck.stream().filter(a -> a.grade() == Grade.NORMAL).count());
+            assertEquals(4, deck.stream().filter(a -> a.grade() == Grade.FAKE).count());
         }
         assertThrows(IllegalArgumentException.class, () -> ArtworkDeckFactory.createDeck(7));
     }
@@ -53,5 +63,23 @@ class ArtworkDeckFactoryTest {
     void returnedDeckCannotBeModified() {
         assertThrows(UnsupportedOperationException.class,
                 () -> ArtworkDeckFactory.createDeck().add(null));
+    }
+
+    @Test
+    void catalogEntriesAreUniqueAndGradesAreNotFixedToArtwork() {
+        assertEquals(16, ArtworkCatalog.ENTRIES.size());
+        assertEquals(16, ArtworkCatalog.ENTRIES.stream().map(ArtworkCatalog.Entry::title).distinct().count());
+        Map<String, Set<Grade>> gradesByTitle = new HashMap<>();
+        Random random = new Random(42);
+        for (int game = 0; game < 100; game++) {
+            for (Artwork artwork : ArtworkDeckFactory.createDeck(12, random)) {
+                gradesByTitle.computeIfAbsent(artwork.title(), key -> new HashSet<>()).add(artwork.grade());
+                assertTrue(ArtworkCatalog.ENTRIES.contains(
+                        new ArtworkCatalog.Entry(artwork.title(), artwork.artist())));
+            }
+        }
+        assertEquals(16, gradesByTitle.size());
+        assertTrue(gradesByTitle.values().stream().allMatch(grades -> grades.size() == Grade.values().length));
+        assertThrows(IllegalArgumentException.class, () -> ArtworkDeckFactory.createDeck(13));
     }
 }
