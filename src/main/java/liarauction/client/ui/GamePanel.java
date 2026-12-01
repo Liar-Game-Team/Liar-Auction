@@ -41,6 +41,7 @@ public final class GamePanel extends JPanel {
     private Phase lastPhase;
     /** 진행자 (#40) */
     private final HostPanel host = new HostPanel();
+    private final PlayerGallery players = new PlayerGallery();
     private final HostScript script = new HostScript();
     /** 게임 결과 줄 (GAME_OVER가 오면 결과 창으로) */
     private final List<ResultDialog.PlayerRow> resultPlayers = new ArrayList<>();
@@ -66,6 +67,7 @@ public final class GamePanel extends JPanel {
         JPanel stage = Theme.clear(new JPanel(new BorderLayout(0, 8)));
         stage.add(host, BorderLayout.NORTH);
         stage.add(stageContent, BorderLayout.CENTER);
+        stage.add(players, BorderLayout.SOUTH);
         board.add(stage, BorderLayout.CENTER);
         board.add(info, BorderLayout.EAST);
 
@@ -131,6 +133,7 @@ public final class GamePanel extends JPanel {
         this.myName = myName;
         currentRound = 0;
         stageCards.show(stageContent, "auction");
+        this.players.startGame(myName, players);
         resultPlayers.clear();
         resultArtworks.clear();
         auction.clear();
@@ -206,11 +209,15 @@ public final class GamePanel extends JPanel {
                 }
                 case Protocol.UPDATE_BID -> auction.updateBid(msg.arg(0), msg.intArg(1));
                 case Protocol.BID_REJECT -> auction.showNotice("입찰 거부: " + msg.arg(0));
-                case Protocol.ROUND_END -> auction.showRoundEnd(msg.arg(0), msg.intArg(1));
+                case Protocol.ROUND_END -> {
+                    auction.showRoundEnd(msg.arg(0), msg.intArg(1));
+                    players.roundEnded(currentRound, msg.arg(0));
+                }
                 case Protocol.UPDATE_CASH -> status.setCash(msg.arg(0), msg.intArg(1));
                 case Protocol.PLAYER_LEFT -> {
                     status.removePlayer(msg.arg(0));
                     drawing.removeCandidate(msg.arg(0));
+                    players.removePlayer(msg.arg(0));
                     chat.addSystem(msg.arg(0) + " 님이 나갔습니다. 남은 사람끼리 계속합니다");
                 }
                 case Protocol.RESULT_PLAYER -> resultPlayers.add(ResultDialog.PlayerRow.from(msg));

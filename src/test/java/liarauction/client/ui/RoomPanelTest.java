@@ -113,6 +113,31 @@ class RoomPanelTest {
         });
     }
 
+    @Test
+    void gameShowsPlayersAndUpdatesArtworkCountsFromRoundResults() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            GamePanel game = new GamePanel(message -> { });
+            List<String> players = List.of("철수", "영희", "민수", "하나", "둘", "셋");
+            game.startGame("철수", players, 1000, 12);
+            assertTrue(labels(game).contains("철수 (나) · 작품 0점"));
+            assertTrue(labels(game).contains("셋 · 작품 0점"));
+
+            game.handle(Message.of(Protocol.START_ROUND, 1, "작품", "작가", 100));
+            game.handle(Message.of(Protocol.ROUND_END, "영희", 110));
+            game.handle(Message.of(Protocol.ROUND_END, "영희", 110));
+            assertTrue(labels(game).contains("영희 · 작품 1점"));
+            game.handle(Message.of(Protocol.START_ROUND, 2, "작품 2", "작가", 100));
+            game.handle(Message.of(Protocol.ROUND_END, Protocol.NONE, 0));
+            assertTrue(labels(game).contains("영희 · 작품 1점"));
+
+            game.handle(Message.of(Protocol.PLAYER_LEFT, "영희"));
+            assertFalse(labels(game).contains("영희 · 작품 1점"));
+            game.startGame("철수", List.of("철수", "영희"), 1000, 8);
+            assertTrue(labels(game).contains("영희 · 작품 0점"));
+            game.stop();
+        });
+    }
+
     private static JButton button(Container parent, String text) {
         for (Component c : all(parent)) {
             if (c instanceof JButton b && b.getText().equals(text)) {
