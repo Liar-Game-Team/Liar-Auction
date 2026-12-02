@@ -6,18 +6,55 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 import liarauction.common.Message;
+import liarauction.common.ArtworkCatalog;
 import liarauction.common.Phase;
 import liarauction.common.Protocol;
 import org.junit.jupiter.api.Test;
 
 class AuctionPanelTest {
+
+    @Test
+    void catalogArtworksRenderDistinctImagesAndClear() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            ArtworkCanvas canvas = new ArtworkCanvas();
+            canvas.setSize(240, 180);
+            Set<Integer> images = new HashSet<>();
+            for (ArtworkCatalog.Entry artwork : ArtworkCatalog.ENTRIES) {
+                canvas.showArtwork(artwork.title(), artwork.artist());
+                BufferedImage image = new BufferedImage(240, 180, BufferedImage.TYPE_INT_ARGB);
+                var graphics = image.createGraphics();
+                try {
+                    canvas.paint(graphics);
+                } finally {
+                    graphics.dispose();
+                }
+                int[] pixels = image.getRGB(0, 0, 240, 180, null, 0, 240);
+                assertTrue(Arrays.stream(pixels).anyMatch(pixel -> pixel != 0));
+                images.add(Arrays.hashCode(pixels));
+            }
+            assertEquals(16, images.size());
+            canvas.clear();
+            BufferedImage cleared = new BufferedImage(240, 180, BufferedImage.TYPE_INT_ARGB);
+            var graphics = cleared.createGraphics();
+            try {
+                canvas.paint(graphics);
+            } finally {
+                graphics.dispose();
+            }
+            assertEquals(0, cleared.getRGB(120, 90));
+        });
+    }
 
     @Test
     void showsArtworkPriceBidderAndTimeAndOnlyEnablesBidsDuringAuction() throws Exception {

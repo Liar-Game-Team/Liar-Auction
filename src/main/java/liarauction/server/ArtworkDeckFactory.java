@@ -3,8 +3,11 @@ package liarauction.server;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
+import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
 import liarauction.common.Artwork;
+import liarauction.common.ArtworkCatalog;
 import liarauction.common.GameConfig;
 import liarauction.common.Grade;
 
@@ -20,15 +23,20 @@ public final class ArtworkDeckFactory {
     }
 
     /**
-     * 라운드 수만큼의 덱. 8장은 등급별 개수(명작 2, 보통 3, 가짜 3) 그대로,
-     * 5~6명용으로 더 필요한 장수는 보통 → 가짜 → 명작 순서로 채운다.
-     * TODO(#47): 작품 16개 목록과 인원별 등급 구성으로 교체
+     * 16개의 공개 작품 중 라운드 수만큼 뽑고 매 게임 등급을 무작위로 배정한다.
+     * 8 / 10 / 12장의 등급 구성은 각각 명작 2 / 2 / 3, 보통 3 / 4 / 5,
+     * 가짜 3 / 4 / 4이다.
      *
-     * @throws IllegalArgumentException 기본 라운드 수보다 적을 때
+     * @throws IllegalArgumentException 지원하지 않는 라운드 수일 때
      */
     public static List<Artwork> createDeck(int rounds) {
-        if (rounds < GameConfig.BASE_ROUNDS) {
-            throw new IllegalArgumentException("라운드 수는 " + GameConfig.BASE_ROUNDS + " 이상: " + rounds);
+        return createDeck(rounds, ThreadLocalRandom.current());
+    }
+
+    static List<Artwork> createDeck(int rounds, Random random) {
+        Objects.requireNonNull(random, "random");
+        if (rounds != 8 && rounds != 10 && rounds != 12) {
+            throw new IllegalArgumentException("라운드 수는 8, 10, 12 중 하나여야 합니다: " + rounds);
         }
         List<Grade> grades = new ArrayList<>(rounds);
         for (Grade grade : Grade.values()) {
@@ -41,18 +49,22 @@ public final class ArtworkDeckFactory {
             grades.add(extra[i % extra.length]);
         }
 
+        List<ArtworkCatalog.Entry> entries = new ArrayList<>(ArtworkCatalog.ENTRIES);
+        Collections.shuffle(entries, random);
+        Collections.shuffle(grades, random);
         List<Artwork> deck = new ArrayList<>(rounds);
-        int id = 1;
-        for (Grade grade : grades) {
-            deck.add(new Artwork(id, "작품 " + id, "작가 " + id, grade, randomValue(grade)));
-            id++;
+        for (int i = 0; i < rounds; i++) {
+            ArtworkCatalog.Entry entry = entries.get(i);
+            int id = ArtworkCatalog.ENTRIES.indexOf(entry) + 1;
+            Grade grade = grades.get(i);
+            deck.add(new Artwork(id, entry.title(), entry.artist(), grade, randomValue(grade, random)));
         }
-        Collections.shuffle(deck);
+        Collections.shuffle(deck, random);
         return List.copyOf(deck);
     }
 
-    private static int randomValue(Grade grade) {
+    private static int randomValue(Grade grade, Random random) {
         int range = grade.maxValue() - grade.minValue() + 1;
-        return grade.minValue() + ThreadLocalRandom.current().nextInt(range);
+        return grade.minValue() + random.nextInt(range);
     }
 }
