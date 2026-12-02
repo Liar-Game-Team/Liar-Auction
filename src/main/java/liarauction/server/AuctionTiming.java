@@ -13,7 +13,8 @@ public record AuctionTiming(
         Duration auction,
         Duration result,
         Duration bidIdle,
-        Duration breakTime) {
+        Duration breakTime,
+        Duration voteTime) {
 
     public AuctionTiming {
         requirePositive(reveal, "reveal");
@@ -23,6 +24,7 @@ public record AuctionTiming(
         requirePositive(result, "result");
         requirePositive(bidIdle, "bidIdle");
         requirePositive(breakTime, "breakTime");
+        requirePositive(voteTime, "voteTime");
     }
 
     public static AuctionTiming defaults() {
@@ -33,7 +35,8 @@ public record AuctionTiming(
                 Duration.ofSeconds(Phase.AUCTION.seconds()),
                 Duration.ofSeconds(GameConfig.AUCTION_RESULT_SECONDS),
                 Duration.ofSeconds(GameConfig.BID_IDLE_SECONDS),
-                Duration.ofSeconds(Phase.BREAK_TIME.seconds()));
+                Duration.ofSeconds(Phase.BREAK_TIME.seconds()),
+                Duration.ofSeconds(Phase.BREAK_VOTE.seconds()));
     }
 
     Duration durationFor(Phase phase) {
@@ -43,6 +46,7 @@ public record AuctionTiming(
             case NEGOTIATION -> negotiation;
             case AUCTION -> auction;
             case BREAK_TIME -> breakTime;
+            case BREAK_VOTE -> voteTime;
             default -> throw new IllegalArgumentException("타이머가 없는 단계: " + phase);
         };
     }

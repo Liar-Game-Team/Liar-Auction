@@ -105,6 +105,20 @@ public final class GameState {
         return deck;
     }
 
+    /** 브레이크타임 투표로 뽑힌 작품을 다음 라운드에 넣는다. */
+    public synchronized void replaceNextArtwork(Artwork artwork) {
+        Objects.requireNonNull(artwork, "artwork");
+        if (phase != Phase.BREAK_VOTE || !hasNextRound()) {
+            throw new IllegalStateException("투표가 끝난 브레이크타임에만 작품을 바꿀 수 있습니다");
+        }
+        if (deck.stream().anyMatch(existing -> existing.id() == artwork.id())) {
+            throw new IllegalArgumentException("중복 작품 번호: " + artwork.id());
+        }
+        List<Artwork> updated = new ArrayList<>(deck);
+        updated.set(round, artwork);
+        deck = List.copyOf(updated);
+    }
+
     public synchronized int round() {
         return round;
     }

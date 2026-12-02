@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Random;
 import liarauction.common.Artwork;
+import liarauction.common.ArtworkCatalog;
 import liarauction.common.Grade;
 
 /**
@@ -61,13 +62,14 @@ public final class InspectionGenerator {
 
     /** 이 등급이라고 주장하는 소문 한 문장 */
     String rumorText(Artwork artwork, Grade claimed) {
-        return InspectionTexts.render(pick(InspectionTexts.RUMORS.get(claimed)), artwork, 0, 0);
+        return InspectionTexts.render(pick(InspectionTexts.rumors(artwork).get(claimed)), artwork, 0, 0);
     }
 
     /** 이 등급으로 판정하는 감정서 한 문장 (진품 판정이면 예상 가치 범위 포함) */
     String certificateText(Artwork artwork, Grade claimed) {
         int[] range = estimate(artwork, claimed);
-        return InspectionTexts.render(pick(InspectionTexts.CERTIFICATES.get(claimed)), artwork, range[0], range[1]);
+        return InspectionTexts.render(pick(InspectionTexts.certificates(artwork).get(claimed)),
+                artwork, range[0], range[1]);
     }
 
     /**

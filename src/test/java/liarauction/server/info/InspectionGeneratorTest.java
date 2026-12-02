@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.Set;
 import liarauction.common.Artwork;
+import liarauction.common.ArtworkCatalog;
 import liarauction.common.Grade;
 import org.junit.jupiter.api.Test;
 
@@ -92,6 +93,34 @@ class InspectionGeneratorTest {
             }
         }
         assertTrue(InspectionTexts.RUMORS.values().stream().allMatch(l -> l.size() >= 5), "등급별 소문 5개 이상");
+    }
+
+    @Test
+    void playerArtworkUsesItsOwnTexts() {
+        InspectionGenerator gen = new InspectionGenerator(new Random(11));
+        Artwork player = new Artwork(ArtworkCatalog.PLAYER_ARTWORK_ID, "플레이어의 그림", "권이건", Grade.NORMAL, 201);
+        for (int i = 0; i < 500; i++) {
+            Inspection insp = i % 3 == 0 ? gen.generateJammedRumor(player, Grade.NORMAL) : gen.generate(player, i % 2 == 0);
+            String text = insp.text();
+            assertFalse(text.contains("세상을 떠나") || text.contains("전성기") || text.contains("활동 시기")
+                    || text.contains("살던 시대"), "살아 있는 플레이어에게 맞지 않는 문장: " + text);
+            assertFalse(text.contains("{") || text.contains("201"), text);
+            List<String> pool = (insp.official() ? InspectionTexts.PLAYER_CERTIFICATES : InspectionTexts.PLAYER_RUMORS)
+                    .get(insp.claimedGrade());
+            assertTrue(pool.stream().anyMatch(t -> InspectionTexts.render(t, player, 0, 0).split("예상")[0]
+                    .equals(text.split("예상")[0])), "플레이어 전용 문장이어야 함: " + text);
+        }
+        // 일반 작품은 기존 문장 그대로
+        Artwork normal = new Artwork(3, "달빛 아래 항구", "서하린", Grade.NORMAL, 201);
+        assertTrue(InspectionTexts.rumors(normal) == InspectionTexts.RUMORS);
+        assertTrue(InspectionTexts.certificates(normal) == InspectionTexts.CERTIFICATES);
+        for (Grade g : Grade.values()) {
+            for (String t : InspectionTexts.PLAYER_CERTIFICATES.get(g)) {
+                String text = InspectionTexts.render(t, player, 430, 490);
+                assertTrue(text.startsWith("감정 결과:"), text);
+                assertEquals(g != Grade.FAKE, text.contains("430~490만원"), text);
+            }
+        }
     }
 
     @Test

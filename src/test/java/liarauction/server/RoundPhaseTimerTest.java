@@ -42,6 +42,7 @@ class RoundPhaseTimerTest {
                                 Phase.AUCTION));
                 if (round == game.breakAfterRound()) {
                     expected.add(Phase.BREAK_TIME);
+                    expected.add(Phase.BREAK_VOTE);
                 }
                 assertEquals(expected, listener.phasesByRound.get(round - 1));
             }
@@ -85,6 +86,19 @@ class RoundPhaseTimerTest {
         }
     }
 
+    @Test
+    void tiedDrawingVoteExtendsBreakWithExactlyOneRevote() throws Exception {
+        GameState game = newGame();
+        RecordingListener listener = new RecordingListener();
+        listener.revoteOnce = true;
+        try (RoundPhaseTimer timer = new RoundPhaseTimer(game, timing(Duration.ofMillis(5)), listener)) {
+            timer.start();
+            assertTrue(listener.gameFinished.await(4, TimeUnit.SECONDS));
+            List<Phase> halfway = listener.phasesByRound.get(game.breakAfterRound() - 1);
+            assertEquals(2, halfway.stream().filter(phase -> phase == Phase.BREAK_VOTE).count());
+        }
+    }
+
     private static AuctionTiming timing(Duration phaseDuration) {
         return timing(phaseDuration, phaseDuration);
     }
@@ -95,7 +109,7 @@ class RoundPhaseTimerTest {
 
     private static AuctionTiming timing(Duration shortPhase, Duration auction, Duration result) {
         return new AuctionTiming(
-                shortPhase, shortPhase, shortPhase, auction, result, Duration.ofMillis(5), shortPhase);
+                shortPhase, shortPhase, shortPhase, auction, result, Duration.ofMillis(5), shortPhase, shortPhase);
     }
 
     private static GameState newGame() {
@@ -121,6 +135,7 @@ class RoundPhaseTimerTest {
         private final List<Integer> rounds = new ArrayList<>();
         private final List<List<Phase>> phasesByRound = new ArrayList<>();
         private final List<Artwork> auctionsClosed = new ArrayList<>();
+        private boolean revoteOnce;
 
         private RecordingListener() {
         }
@@ -148,6 +163,15 @@ class RoundPhaseTimerTest {
         @Override
         public synchronized void onAuctionClosed(Artwork artwork) {
             auctionsClosed.add(artwork);
+        }
+
+        @Override
+        public boolean onBreakVotingFinished() {
+            if (revoteOnce) {
+                revoteOnce = false;
+                return true;
+            }
+            return false;
         }
 
         @Override

@@ -337,6 +337,7 @@ class AuctionServerTest {
                 Duration.ofMillis(500),
                 Duration.ofMillis(50),
                 Duration.ofMillis(40),
+                Duration.ofMillis(50),
                 Duration.ofMillis(50)));
         server.start();
 

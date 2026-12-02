@@ -1,11 +1,17 @@
 package liarauction.server.auction;
 
+import java.util.Map;
 import java.util.Objects;
+import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 import liarauction.common.Artwork;
+import liarauction.common.ArtworkCatalog;
 import liarauction.common.GameConfig;
 import liarauction.common.GameState;
+import liarauction.common.Grade;
 import liarauction.common.Message;
 import liarauction.common.Phase;
+import liarauction.common.PixelDrawing;
 import liarauction.common.PlayerState;
 import liarauction.common.Protocol;
 import liarauction.server.ArtworkDeckFactory;
@@ -29,12 +35,15 @@ import liarauction.server.RoundPhaseTimer;
 public final class AuctionController {
 
     private static final int STARTING_PRICE = 100;
+    private static final int PLAYER_ARTWORK_ID = ArtworkCatalog.PLAYER_ARTWORK_ID;
 
     private final GameRoom room;
     private final AuctionTiming timing;
     /** 클라이언트·입찰 스레드도 읽으므로 volatile. 읽을 때는 지역 변수에 한 번만 담는다. */
     private volatile RoundPhaseTimer roundTimer;
     private volatile AuctionBidManager bidManager;
+    private DrawingVote drawingVote;
+    private DrawingVote.Selection selectedDrawing;
 
     public AuctionController(GameRoom room) {
         this(room, AuctionTiming.defaults());
@@ -47,6 +56,8 @@ public final class AuctionController {
 
     /** 두 명이 모여 게임이 시작됐을 때 (GAME_START 전송 직후) */
     public void onGameStart() {
+        drawingVote = null;
+        selectedDrawing = null;
         GameState game = room.state();
         game.setDeck(ArtworkDeckFactory.createDeck(GameConfig.roundsFor(game.players().size())));
         bidManager = new AuctionBidManager(game, timing.bidIdle(), new AuctionBidManager.Listener() {
@@ -96,6 +107,9 @@ public final class AuctionController {
                 synchronized (room) {
                     room.broadcast(Message.of(
                             Protocol.START_ROUND, round, title, artist, STARTING_PRICE));
+                    if (selectedDrawing != null && game.currentArtwork().id() == PLAYER_ARTWORK_ID) {
+                        room.broadcast(Message.of(Protocol.ROUND_DRAWING, round, selectedDrawing.drawing().pixels()));
+                    }
                     room.info().onRoundStart(game.currentArtwork());
                 }
             }
@@ -112,7 +126,13 @@ public final class AuctionController {
                     if (phase == Phase.RUMOR) {
                         room.info().onRumorPhase(game.currentArtwork());
                     } else if (phase == Phase.BREAK_TIME) {
+                        drawingVote = new DrawingVote(new Random());
                         room.info().assignMissions();
+                    } else if (phase == Phase.BREAK_VOTE) {
+                        Map<String, PixelDrawing> candidates = drawingVote.beginVoting();
+                        room.broadcast(Message.of(Protocol.DRAWING_VOTE_START, candidates.size()));
+                        candidates.forEach((name, drawing) ->
+                                room.broadcast(Message.of(Protocol.DRAWING_CANDIDATE, name, drawing.pixels())));
                     }
                 }
             }
@@ -127,6 +147,28 @@ public final class AuctionController {
             @Override
             public void onAuctionClosed(Artwork artwork) {
                 bidManager.closeAuction();
+            }
+
+            @Override
+            public boolean onBreakVotingFinished() {
+                synchronized (room) {
+                    DrawingVote.Result result = drawingVote.finishVoting();
+                    if (result.revote()) {
+                        room.broadcast(Message.of(Protocol.DRAWING_RESULT, "동점입니다. 다시 투표합니다."));
+                        return true;
+                    }
+                    selectedDrawing = result.selection();
+                    if (selectedDrawing == null) {
+                        room.broadcast(Message.of(Protocol.DRAWING_RESULT, "투표가 없어 기존 작품으로 진행합니다."));
+                    } else {
+                        Artwork drawing = new Artwork(PLAYER_ARTWORK_ID, "플레이어의 그림", selectedDrawing.artist(),
+                                Grade.NORMAL, drawingValue(selectedDrawing.drawing()));
+                        game.replaceNextArtwork(drawing);
+                        room.broadcast(Message.of(Protocol.DRAWING_RESULT,
+                                selectedDrawing.artist() + " 님의 그림이 경매에 선정되었습니다."));
+                    }
+                    return false;
+                }
             }
 
             @Override
@@ -152,6 +194,37 @@ public final class AuctionController {
             throw new IllegalStateException("입찰할 수 있는 게임이 없습니다");
         }
         manager.placeBid(player.nickname(), increment);
+    }
+
+    /** 방 lock 안에서 호출한다. */
+    public void onDrawing(PlayerState player, String pixels) {
+        if (player == null || room.state().phase() != Phase.BREAK_TIME || drawingVote == null) {
+            throw new IllegalStateException("그림 제출 시간이 아닙니다");
+        }
+        drawingVote.submit(player.nickname(), new PixelDrawing(pixels));
+        room.sendTo(player.nickname(), Message.of(Protocol.DRAWING_RESULT, "그림을 제출했습니다."));
+    }
+
+    /** 방 lock 안에서 호출한다. */
+    public void onDrawingVote(PlayerState player, String artist) {
+        if (player == null || room.state().phase() != Phase.BREAK_VOTE || drawingVote == null) {
+            throw new IllegalStateException("그림 투표 시간이 아닙니다");
+        }
+        drawingVote.vote(player.nickname(), artist);
+        room.sendTo(player.nickname(), Message.of(Protocol.DRAWING_RESULT, artist + " 님의 그림에 투표했습니다."));
+    }
+
+    /** 방 lock 안에서 호출한다. */
+    public void onPlayerLeft(String nickname) {
+        if (drawingVote != null) {
+            drawingVote.removePlayer(nickname);
+        }
+    }
+
+    private static int drawingValue(PixelDrawing drawing) {
+        int base = 150 + drawing.paintedPixels() * 100 / (PixelDrawing.SIZE * PixelDrawing.SIZE);
+        int variation = ThreadLocalRandom.current().nextInt(-10, 11);
+        return Math.max(Grade.NORMAL.minValue(), Math.min(Grade.NORMAL.maxValue(), base + variation));
     }
 
     /** 상대가 나가서 게임이 중단됐을 때. 타이머를 멈춘다. */

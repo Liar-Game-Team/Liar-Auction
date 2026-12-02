@@ -142,7 +142,14 @@ public final class RoundPhaseTimer implements AutoCloseable {
             case RUMOR -> enterPhase(Phase.NEGOTIATION);
             case NEGOTIATION -> enterPhase(Phase.AUCTION);
             case AUCTION -> finishAuctionPhase();
-            case BREAK_TIME -> startNextRound();
+            case BREAK_TIME -> enterPhase(Phase.BREAK_VOTE);
+            case BREAK_VOTE -> {
+                if (listener.onBreakVotingFinished()) {
+                    enterPhase(Phase.BREAK_VOTE);
+                } else {
+                    startNextRound();
+                }
+            }
             default -> throw new IllegalStateException("예상하지 못한 단계: " + game.phase());
         }
     }
@@ -224,6 +231,9 @@ public final class RoundPhaseTimer implements AutoCloseable {
 
         /** Called after the auction closes so the result can be settled and displayed. */
         void onAuctionClosed(Artwork artwork);
+
+        /** 투표 동점이면 한 번 더 투표한다. */
+        boolean onBreakVotingFinished();
 
         void onGameFinished();
     }

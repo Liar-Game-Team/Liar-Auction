@@ -74,6 +74,7 @@ public final class HostScript {
             case NEGOTIATION -> pick("협상 시간입니다. 서로 떠보셔도 좋습니다.", "잠시 이야기를 나눠 보시죠. 누가 진실을 말하고 있을까요?");
             case AUCTION -> pick("경매를 시작합니다! 입찰해 주십시오.", "자, 입찰 받겠습니다!");
             case BREAK_TIME -> "잠시 브레이크타임을 갖겠습니다.";
+            case BREAK_VOTE -> "경매에 올릴 그림을 투표로 골라 주세요.";
             default -> null;
         };
     }

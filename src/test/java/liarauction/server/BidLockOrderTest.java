@@ -27,7 +27,8 @@ class BidLockOrderTest {
         for (int game = 1; game <= GAMES; game++) {
             AuctionServer server = new AuctionServer(0, new AuctionTiming(
                     Duration.ofMillis(5), Duration.ofMillis(5), Duration.ofMillis(5),
-                    Duration.ofMillis(30), Duration.ofMillis(5), Duration.ofMillis(10), Duration.ofMillis(5)));
+                    Duration.ofMillis(30), Duration.ofMillis(5), Duration.ofMillis(10),
+                    Duration.ofMillis(5), Duration.ofMillis(5)));
             server.start();
             AtomicBoolean stop = new AtomicBoolean();
             try (TestClient alice = new TestClient(server.getPort()).login("alice");

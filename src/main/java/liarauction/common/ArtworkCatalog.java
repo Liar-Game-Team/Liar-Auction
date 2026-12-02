@@ -24,5 +24,13 @@ public final class ArtworkCatalog {
             new Entry("고요한 파동", "조은결"),
             new Entry("기억의 정원", "임가온"));
 
+    /** 브레이크타임 투표로 뽑힌 플레이어 그림의 작품 번호 (목록 작품과 겹치지 않음) */
+    public static final int PLAYER_ARTWORK_ID = ENTRIES.size() + 1;
+
+    /** 플레이어가 그린 작품인지 (작가가 지금 함께 게임 중인 사람) */
+    public static boolean isPlayerArtwork(Artwork artwork) {
+        return artwork != null && artwork.id() == PLAYER_ARTWORK_ID;
+    }
+
     private ArtworkCatalog() { }
 }
