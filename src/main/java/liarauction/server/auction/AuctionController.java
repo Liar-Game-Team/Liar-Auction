@@ -111,6 +111,8 @@ public final class AuctionController {
                     room.broadcast(Message.of(Protocol.PHASE, phase.name(), secondsRemaining));
                     if (phase == Phase.RUMOR) {
                         room.info().onRumorPhase(game.currentArtwork());
+                    } else if (phase == Phase.BREAK_TIME) {
+                        room.info().assignMissions();
                     }
                 }
             }

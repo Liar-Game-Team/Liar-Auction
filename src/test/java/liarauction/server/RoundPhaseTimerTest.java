@@ -35,12 +35,15 @@ class RoundPhaseTimerTest {
                     listener.rounds);
             assertEquals(GameConfig.BASE_ROUNDS, listener.auctionsClosed.size());
             for (int round = 1; round <= GameConfig.BASE_ROUNDS; round++) {
-                assertEquals(List.of(
+                List<Phase> expected = new ArrayList<>(List.of(
                                 Phase.REVEAL,
                                 Phase.RUMOR,
                                 Phase.NEGOTIATION,
-                                Phase.AUCTION),
-                        listener.phasesByRound.get(round - 1));
+                                Phase.AUCTION));
+                if (round == game.breakAfterRound()) {
+                    expected.add(Phase.BREAK_TIME);
+                }
+                assertEquals(expected, listener.phasesByRound.get(round - 1));
             }
         }
     }
@@ -65,6 +68,23 @@ class RoundPhaseTimerTest {
         }
     }
 
+    @Test
+    void insertsOneBreakAtTheHalfwayPointForFiveAndSixPlayers() throws Exception {
+        for (int players : List.of(5, 6)) {
+            GameState game = newGame(players);
+            RecordingListener listener = new RecordingListener();
+            try (RoundPhaseTimer timer = new RoundPhaseTimer(game, timing(Duration.ofMillis(5)), listener)) {
+                timer.start();
+                assertTrue(listener.gameFinished.await(4, TimeUnit.SECONDS));
+                assertEquals(GameConfig.roundsFor(players), listener.rounds.size());
+                for (int round = 1; round <= game.totalRounds(); round++) {
+                    boolean hasBreak = listener.phasesByRound.get(round - 1).contains(Phase.BREAK_TIME);
+                    assertEquals(round == game.breakAfterRound(), hasBreak);
+                }
+            }
+        }
+    }
+
     private static AuctionTiming timing(Duration phaseDuration) {
         return timing(phaseDuration, phaseDuration);
     }
@@ -75,15 +95,20 @@ class RoundPhaseTimerTest {
 
     private static AuctionTiming timing(Duration shortPhase, Duration auction, Duration result) {
         return new AuctionTiming(
-                shortPhase, shortPhase, shortPhase, auction, result, Duration.ofMillis(5));
+                shortPhase, shortPhase, shortPhase, auction, result, Duration.ofMillis(5), shortPhase);
     }
 
     private static GameState newGame() {
+        return newGame(2);
+    }
+
+    private static GameState newGame(int players) {
         GameState game = new GameState();
-        game.addPlayer("alice");
-        game.addPlayer("bob");
+        for (int i = 0; i < players; i++) {
+            game.addPlayer("player-" + i);
+        }
         List<Artwork> deck = new ArrayList<>();
-        for (int i = 0; i < GameConfig.BASE_ROUNDS; i++) {
+        for (int i = 0; i < GameConfig.roundsFor(players); i++) {
             deck.add(new Artwork(i + 1, "artwork-" + i, "artist", Grade.FAKE, 0));
         }
         game.setDeck(deck);

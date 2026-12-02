@@ -209,9 +209,9 @@ class InfoControllerTest {
                     room.info().onRoundStart(game.startNextRound());
                     assertNull(room.info().missionOf("alice"), round + "라운드에는 아직 미션 없음");
                 }
-                // 후반 첫 라운드(5라운드)에 갑자기
-                room.info().onRoundStart(game.startNextRound());
-                assertEquals(5, game.round());
+                game.setPhase(Phase.BREAK_TIME);
+                room.info().assignMissions();
+                assertEquals(game.breakAfterRound(), game.round());
             }
 
             Message missionA = alice.readUntil(Protocol.MISSION);
