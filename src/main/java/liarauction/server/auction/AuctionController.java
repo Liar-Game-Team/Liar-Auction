@@ -35,7 +35,7 @@ import liarauction.server.RoundPhaseTimer;
 public final class AuctionController {
 
     private static final int STARTING_PRICE = 100;
-    private static final int PLAYER_ARTWORK_ID = ArtworkCatalog.ENTRIES.size() + 1;
+    private static final int PLAYER_ARTWORK_ID = ArtworkCatalog.PLAYER_ARTWORK_ID;
 
     private final GameRoom room;
     private final AuctionTiming timing;
