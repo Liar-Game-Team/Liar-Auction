@@ -27,6 +27,15 @@ class DrawingPanelTest {
             button(panel, "그림 제출").doClick();
             assertEquals(Message.of(Protocol.REQ_DRAWING, "1" + "0".repeat(255)), sent.get());
 
+            // 가로로 넓은 판: 칸은 정사각형(한 변 = 높이), 그림은 가운데. 판 왼쪽 빈 곳을 눌러도 칠해지지 않음
+            panel.beginDrawing();
+            canvas.setSize(512, 256);
+            assertEquals(256, canvas.side());
+            canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED, 0, 0, 20, 5, 1, false));
+            canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED, 0, 0, 128 + 255, 255, 1, false));
+            button(panel, "그림 제출").doClick();
+            assertEquals(Message.of(Protocol.REQ_DRAWING, "0".repeat(255) + "1"), sent.get());
+
             panel.beginVoting(1);
             panel.addCandidate("alice", new PixelDrawing("2" + "0".repeat(255)));
             button(panel, "alice").doClick();

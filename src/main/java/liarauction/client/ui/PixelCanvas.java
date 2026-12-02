@@ -53,30 +53,52 @@ final class PixelCanvas extends JPanel {
         return new PixelDrawing(new String(pixels));
     }
 
+    /** 그림판 한 변 (칸이 정사각형이 되도록 가로·세로 중 짧은 쪽) */
+    int side() {
+        return Math.min(getWidth(), getHeight());
+    }
+
+    private int left() {
+        return (getWidth() - side()) / 2;
+    }
+
+    private int top() {
+        return (getHeight() - side()) / 2;
+    }
+
     private void draw(MouseEvent event) {
-        if (!editable || getWidth() <= 0 || getHeight() <= 0
-                || event.getX() < 0 || event.getY() < 0
-                || event.getX() >= getWidth() || event.getY() >= getHeight()) {
+        int side = side();
+        int px = event.getX() - left();
+        int py = event.getY() - top();
+        if (!editable || side <= 0 || px < 0 || py < 0 || px >= side || py >= side) {
             return;
         }
-        int x = event.getX() * PixelDrawing.SIZE / getWidth();
-        int y = event.getY() * PixelDrawing.SIZE / getHeight();
+        int x = px * PixelDrawing.SIZE / side;
+        int y = py * PixelDrawing.SIZE / side;
         pixels[y * PixelDrawing.SIZE + x] = (char) ('0' + selectedColor);
         repaint();
     }
 
     @Override
-    protected void paintComponent(Graphics g) {
-        super.paintComponent(g);
-        paintDrawing(g, drawing(), getWidth(), getHeight());
-        if (editable) {
-            g.setColor(new Color(0xCC, 0xCC, 0xCC));
-            for (int i = 0; i <= PixelDrawing.SIZE; i++) {
-                int x = i * getWidth() / PixelDrawing.SIZE;
-                int y = i * getHeight() / PixelDrawing.SIZE;
-                g.drawLine(x, 0, x, getHeight());
-                g.drawLine(0, y, getWidth(), y);
+    protected void paintComponent(Graphics g0) {
+        super.paintComponent(g0);
+        int side = side();
+        if (side <= 0) {
+            return;
+        }
+        Graphics g = g0.create(left(), top(), side, side);
+        try {
+            paintDrawing(g, drawing(), side, side);
+            if (editable) {
+                g.setColor(new Color(0xCC, 0xCC, 0xCC));
+                for (int i = 0; i <= PixelDrawing.SIZE; i++) {
+                    int at = Math.min(side - 1, i * side / PixelDrawing.SIZE);
+                    g.drawLine(at, 0, at, side);
+                    g.drawLine(0, at, side, at);
+                }
             }
+        } finally {
+            g.dispose();
         }
     }
 

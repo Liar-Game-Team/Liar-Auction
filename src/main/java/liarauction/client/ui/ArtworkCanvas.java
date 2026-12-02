@@ -87,7 +87,17 @@ final class ArtworkCanvas extends JPanel {
             g.translate((getWidth() - width) / 2, (getHeight() - height) / 2);
             g.scale(width / 240.0, height / 180.0);
             if (playerDrawing != null) {
-                PixelCanvas.paintDrawing(g, playerDrawing, 240, 180);
+                g.setColor(Theme.WALL);
+                g.fillRect(0, 0, 240, 180);
+                Graphics2D square = (Graphics2D) g.create();
+                try {
+                    // 픽셀 그림은 칸 사이에 이음선이 생기지 않게 안티앨리어싱 없이
+                    square.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+                    square.translate(30, 0);
+                    PixelCanvas.paintDrawing(square, playerDrawing, 180, 180);
+                } finally {
+                    square.dispose();
+                }
             } else {
                 g.setColor(SKY[artworkIndex]);
                 g.fillRect(0, 0, 240, 180);

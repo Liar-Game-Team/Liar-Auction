@@ -31,6 +31,8 @@ public final class AuctionPanel extends JPanel {
     private final JLabel noticeLabel = new JLabel(" ", SwingConstants.CENTER);
     private final ArtworkCanvas artworkCanvas = new ArtworkCanvas();
     private final Map<Integer, JButton> bidButtons = new LinkedHashMap<>();
+    /** 작품 정보 글자 칸 너비 */
+    static final int DETAILS_WIDTH = 280;
 
     public AuctionPanel(Consumer<Message> sender) {
         super(new BorderLayout(8, 8));
@@ -49,11 +51,13 @@ public final class AuctionPanel extends JPanel {
         noticeLabel.setForeground(Theme.GOLD_LIGHT);
         noticeLabel.setFont(Theme.BOLD.deriveFont(16f));
 
-        JPanel card = new JPanel(new BorderLayout(4, 4));
+        JPanel card = new JPanel(new BorderLayout(12, 0));
         card.setBackground(Theme.CARD);
         card.setBorder(Theme.frameBorder());
+        // 그림이 글자에 밀려 작아지지 않게, 글자는 그림 오른쪽에 둔다
         JPanel details = new JPanel(new GridLayout(6, 1, 4, 4));
         details.setBackground(Theme.CARD);
+        details.setPreferredSize(new java.awt.Dimension(DETAILS_WIDTH, 0));
         details.add(titleLabel);
         details.add(artistLabel);
         details.add(priceLabel);
@@ -61,7 +65,7 @@ public final class AuctionPanel extends JPanel {
         details.add(timeLabel);
         details.add(noticeLabel);
         card.add(artworkCanvas, BorderLayout.CENTER);
-        card.add(details, BorderLayout.SOUTH);
+        card.add(details, BorderLayout.EAST);
         add(card, BorderLayout.CENTER);
 
         JPanel buttons = Theme.clear(new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 6)));
@@ -106,7 +110,18 @@ public final class AuctionPanel extends JPanel {
 
     /** {@code BID_REJECT} 등 안내 문구 */
     public void showNotice(String text) {
-        noticeLabel.setText(text);
+        // 좁은 칸에서도 잘리지 않게 줄바꿈
+        noticeLabel.setText(text == null || text.isBlank() ? " "
+                : "<html><div style='text-align:center'>" + escape(text) + "</div></html>");
+    }
+
+    private static String escape(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    /** 작품 그림 칸 (테스트용) */
+    ArtworkCanvas artworkCanvas() {
+        return artworkCanvas;
     }
 
     /** {@code ROUND_END} */
