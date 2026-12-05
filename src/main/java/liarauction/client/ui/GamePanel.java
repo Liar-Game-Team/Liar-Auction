@@ -53,6 +53,11 @@ public final class GamePanel extends JPanel {
     private final Map<Integer, PixelDrawing> roundDrawings = new HashMap<>();
     /** 지난 게임 결과 화면, 게임 중이면 null */
     private ResultBoard resultBoard;
+    /** 라운드 → 작품 이름·작가 (START_ROUND) */
+    private final Map<Integer, String[]> roundArtworks = new HashMap<>();
+    /** 내가 가진 작품 (#77) */
+    private final List<OwnedArtworksWindow.Owned> owned = new ArrayList<>();
+    private final OwnedArtworksWindow ownedWindow = new OwnedArtworksWindow();
     private boolean showingResult;
     private String myName = "";
     private int currentRound;
@@ -67,6 +72,7 @@ public final class GamePanel extends JPanel {
         stageContent.add(auction, "auction");
         stageContent.add(drawing, "drawing");
         info = new InfoPanel(sender);
+        info.setOwnedAction(ownedWindow::toggle);
         floatingChat = new FloatingChat(sender);
         chat = floatingChat.chat();
 
@@ -87,9 +93,10 @@ public final class GamePanel extends JPanel {
 
         // 아래층에 게임 화면, 위층에 떠 있는 채팅창
         JLayeredPane layers = new JLayeredPane();
-        layers.setLayout(new FloatLayout(board, floatingChat));
+        layers.setLayout(new FloatLayout(board, floatingChat, ownedWindow, info));
         layers.add(board, JLayeredPane.DEFAULT_LAYER);
         layers.add(floatingChat, JLayeredPane.PALETTE_LAYER);
+        layers.add(ownedWindow, JLayeredPane.MODAL_LAYER);
         add(layers, BorderLayout.CENTER);
     }
 
@@ -97,11 +104,15 @@ public final class GamePanel extends JPanel {
     private static final class FloatLayout implements LayoutManager {
         private final JPanel board;
         private final FloatingChat chat;
+        private final OwnedArtworksWindow ownedWindow;
+        private final InfoPanel info;
         private boolean placed;
 
-        FloatLayout(JPanel board, FloatingChat chat) {
+        FloatLayout(JPanel board, FloatingChat chat, OwnedArtworksWindow ownedWindow, InfoPanel info) {
             this.board = board;
             this.chat = chat;
+            this.ownedWindow = ownedWindow;
+            this.info = info;
         }
 
         @Override
@@ -117,6 +128,13 @@ public final class GamePanel extends JPanel {
                 chat.setSize(size);
                 chat.keepInside();
             }
+            // 보유 작품 창은 오른쪽 정보 창 바로 왼쪽, 아래쪽 (버튼 옆)
+            Dimension owned = OwnedArtworksWindow.SIZE;
+            int ow = Math.min(owned.width, w - 20);
+            int oh = Math.min(owned.height, h - 20);
+            int ox = w - 14 - info.getPreferredSize().width - 10 - ow;
+            int oy = h - 58 - oh;
+            ownedWindow.setBounds(Math.max(10, ox), Math.max(10, oy), ow, oh);
         }
 
         @Override
@@ -160,6 +178,10 @@ public final class GamePanel extends JPanel {
         endBar.setVisible(false);
         auction.clear();
         floatingChat.reset();
+        roundArtworks.clear();
+        owned.clear();
+        ownedWindow.setOwned(owned);
+        ownedWindow.setVisible(false);
         chat.setMyName(myName);
         lastPhase = null;
         info.clear();
@@ -187,6 +209,7 @@ public final class GamePanel extends JPanel {
                     status.setRound(currentRound);
                     info.setRound(currentRound);
                     auction.showArtwork(msg.arg(1), msg.arg(2), msg.intArg(3));
+                    roundArtworks.put(currentRound, new String[] {msg.arg(1), msg.arg(2)});
                     info.addLine("--- 라운드 " + msg.arg(0) + " ---");
                 }
                 case Protocol.PHASE -> {
@@ -236,6 +259,11 @@ public final class GamePanel extends JPanel {
                 case Protocol.ROUND_END -> {
                     auction.showRoundEnd(msg.arg(0), msg.intArg(1));
                     sales.put(currentRound, new ResultBoard.Sale(msg.arg(0), msg.intArg(1)));
+                    if (msg.arg(0).equals(myName)) {
+                        String[] art = roundArtworks.getOrDefault(currentRound, new String[] {"?", "?"});
+                        addOwned(new OwnedArtworksWindow.Owned(currentRound, art[0], art[1], msg.intArg(1),
+                                roundDrawings.get(currentRound)));
+                    }
                     players.roundEnded(currentRound, msg.arg(0));
                 }
                 case Protocol.UPDATE_CASH -> status.setCash(msg.arg(0), msg.intArg(1));
@@ -272,6 +300,22 @@ public final class GamePanel extends JPanel {
         } catch (IllegalArgumentException e) {
             System.err.println("[클라이언트] 메시지 처리 실패: " + msg + " (" + e.getMessage() + ")");
         }
+    }
+
+    private void addOwned(OwnedArtworksWindow.Owned artwork) {
+        owned.add(artwork);
+        ownedWindow.setOwned(owned);
+        info.setOwnedCount(owned.size());
+    }
+
+    /** 정보 창 (테스트용) */
+    InfoPanel info() {
+        return info;
+    }
+
+    /** 보유 작품 창 (테스트용) */
+    OwnedArtworksWindow ownedWindow() {
+        return ownedWindow;
     }
 
     /** 결과 화면과 경매장(마지막 작품) 화면을 오간다 */

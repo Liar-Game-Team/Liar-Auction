@@ -79,4 +79,28 @@ class GamePanelTest {
         assertEquals("-90만원 손해", ResultBoard.profitText(0, 90));
         assertEquals("본전", ResultBoard.profitText(100, 100));
     }
+
+    @Test
+    void ownedArtworksWindowListsWhatIWon() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            GamePanel game = new GamePanel(m -> { });
+            game.startGame("권이건", List.of("권이건", "주성진"), 1000, 8);
+            game.handle(Message.of(Protocol.START_ROUND, 1, "달빛 아래 항구", "서하린", 100));
+            game.handle(Message.of(Protocol.ROUND_END, "권이건", 250));
+            game.handle(Message.of(Protocol.START_ROUND, 2, "붉은 정원", "한도윤", 100));
+            game.handle(Message.of(Protocol.ROUND_END, "주성진", 300));
+
+            OwnedArtworksWindow window = game.ownedWindow();
+            assertEquals(List.of(new OwnedArtworksWindow.Owned(1, "달빛 아래 항구", "서하린", 250, null)), window.owned());
+            assertFalse(window.isVisible());
+            game.info().ownedButton().doClick();
+            assertTrue(window.isVisible(), "버튼으로 열기");
+            assertEquals("보유 작품 (1)", game.info().ownedButton().getText());
+            game.info().ownedButton().doClick();
+            assertFalse(window.isVisible(), "다시 누르면 닫기");
+
+            game.startGame("권이건", List.of("권이건", "주성진"), 1000, 8);
+            assertEquals(List.of(), window.owned(), "새 게임이면 비움");
+        });
+    }
 }
