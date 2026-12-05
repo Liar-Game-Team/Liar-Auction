@@ -5,6 +5,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import liarauction.common.Avatar;
 import liarauction.common.GameConfig;
 import liarauction.common.GameState;
 import liarauction.common.Item;
@@ -51,6 +52,8 @@ public final class GameRoom {
     private final Set<String> ready = new LinkedHashSet<>();
     /** 게임이 끝난 뒤 아직 경매장에서 결과를 보고 있는 사람 (대기실 화면을 받지 않음, #78) */
     private final Set<String> viewingResults = new LinkedHashSet<>();
+    /** 닉네임 → 고른 캐릭터 (#75). 들어올 때 기본 캐릭터 (남는 색 중 가장 앞 번호) */
+    private final java.util.Map<String, Avatar> characters = new java.util.HashMap<>();
     /** 결과(GAME_OVER)를 받자마자, 방이 대기 상태로 바뀌기 전에 "대기실로"를 누른 사람 */
     private final Set<String> returnedEarly = new LinkedHashSet<>();
     private GameState state = new GameState();
@@ -177,6 +180,7 @@ public final class GameRoom {
             return "비밀번호가 틀렸습니다";
         }
         state.addPlayer(handler.nickname());
+        characters.put(handler.nickname(), Avatar.defaultFor(unusedColor()));
         sessions.add(handler);
         handler.setRoom(this);
         handler.send(Message.of(Protocol.ROOM_JOINED, id, name, maxPlayers, isLocked()));
@@ -221,6 +225,7 @@ public final class GameRoom {
             ready.remove(nickname);
             viewingResults.remove(nickname);
             returnedEarly.remove(nickname);
+            characters.remove(nickname);
             state.removePlayer(nickname);
             auction.onPlayerLeft(nickname);
             if (sessions.isEmpty()) {
@@ -257,6 +262,7 @@ public final class GameRoom {
                 case Protocol.REQ_READY -> setReady(nickname, msg.boolArg(0));
                 case Protocol.REQ_START -> requestStart(nickname);
                 case Protocol.REQ_RETURN_ROOM -> returnFromResults(nickname);
+                case Protocol.REQ_CHARACTER -> chooseCharacter(nickname, msg.arg(0), msg.intArg(1));
                 case Protocol.REQ_USE_ITEM -> info.onUseItem(player, Item.parse(msg.arg(0)));
                 case Protocol.REQ_DRAWING -> auction.onDrawing(player, msg.arg(0));
                 case Protocol.REQ_DRAWING_VOTE -> auction.onDrawingVote(player, msg.arg(0));
@@ -281,6 +287,49 @@ public final class GameRoom {
             throw new IllegalStateException("돌아갈 대기실이 없습니다 (게임이 끝난 뒤에 누를 수 있습니다)");
         }
         broadcastRoomState();
+    }
+
+    /** 대기실에서 캐릭터 고르기 (#75). 준비한 뒤에는 준비를 풀어야 바꿀 수 있다 */
+    private void chooseCharacter(String nickname, String species, int color) {
+        if (inGame() || resetting || viewingResults.contains(nickname)) {
+            throw new IllegalStateException("대기실에서만 캐릭터를 고를 수 있습니다");
+        }
+        if (ready.contains(nickname)) {
+            throw new IllegalStateException("준비를 풀어야 캐릭터를 바꿀 수 있습니다");
+        }
+        Avatar chosen;
+        try {
+            chosen = new Avatar(Avatar.Species.valueOf(species), color);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException("없는 캐릭터입니다");
+        }
+        characters.put(nickname, chosen);
+        broadcastRoomState();
+    }
+
+    /** 다른 사람이 쓰지 않는 가장 앞 색 번호 (6명 넘게 쓰면 처음부터 다시) */
+    private int unusedColor() {
+        java.util.Set<Integer> used = new java.util.HashSet<>();
+        for (Avatar a : characters.values()) {
+            used.add(a.color());
+        }
+        for (int c = 0; c < Avatar.COLORS; c++) {
+            if (!used.contains(c)) {
+                return c;
+            }
+        }
+        return characters.size() % Avatar.COLORS;
+    }
+
+    /** 입장 순서대로 캐릭터 목록 */
+    private String charactersInOrder() {
+        List<Avatar> list = new ArrayList<>();
+        int i = 0;
+        for (String n : nicknames()) {
+            list.add(characters.getOrDefault(n, Avatar.defaultFor(i)));
+            i++;
+        }
+        return Avatar.join(list);
     }
 
     private void setReady(String nickname, boolean isReady) {
@@ -327,7 +376,7 @@ public final class GameRoom {
         List<String> names = nicknames();
         int totalRounds = GameConfig.roundsFor(names.size());
         broadcast(Message.of(Protocol.GAME_START,
-                String.join(Protocol.LIST_SEPARATOR, names), GameConfig.START_CASH, totalRounds));
+                String.join(Protocol.LIST_SEPARATOR, names), GameConfig.START_CASH, totalRounds, charactersInOrder()));
         AuctionServer.log("게임 시작: #" + id + " " + state.players() + ", " + totalRounds + "라운드");
         ready.clear();
         returnedEarly.clear();
@@ -366,7 +415,8 @@ public final class GameRoom {
                 host == null ? "" : host,
                 String.join(Protocol.LIST_SEPARATOR, nicknames()),
                 String.join(Protocol.LIST_SEPARATOR, readyInOrder),
-                String.join(Protocol.LIST_SEPARATOR, viewingInOrder));
+                String.join(Protocol.LIST_SEPARATOR, viewingInOrder),
+                charactersInOrder());
         for (ClientHandler s : sessions) {
             if (!viewingResults.contains(s.nickname())) {
                 s.send(state);

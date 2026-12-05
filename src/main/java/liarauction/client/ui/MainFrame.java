@@ -107,11 +107,12 @@ public final class MainFrame extends JFrame {
             case Protocol.ROOM_STATE -> {
                 gamePanel.stop();
                 roomPanel.update(myName, msg.arg(0), splitNames(msg.arg(1)), splitNames(msg.arg(2)),
-                        splitNames(msg.arg(3)));
+                        splitNames(msg.arg(3)), liarauction.common.Avatar.parseList(msg.arg(4)));
                 show(ROOM);
             }
             case Protocol.GAME_START -> {
-                gamePanel.startGame(myName, splitNames(msg.arg(0)), msg.intArg(1), msg.intArg(2));
+                gamePanel.startGame(myName, splitNames(msg.arg(0)), msg.intArg(1), msg.intArg(2),
+                        liarauction.common.Avatar.parseList(msg.arg(3)));
                 show(GAME);
             }
             case Protocol.BROADCAST_CHAT -> {

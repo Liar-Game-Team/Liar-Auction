@@ -243,10 +243,16 @@ public final class GamePanel extends JPanel {
     }
 
     public void startGame(String myName, List<String> players, int startCash, int totalRounds) {
+        startGame(myName, players, startCash, totalRounds, List.of());
+    }
+
+    /** {@code GAME_START|players|startCash|totalRounds|characters} */
+    public void startGame(String myName, List<String> players, int startCash, int totalRounds,
+            List<liarauction.common.Avatar> characters) {
         this.myName = myName;
         currentRound = 0;
         stageCards.show(stageContent, "auction");
-        this.players.startGame(myName, players);
+        this.players.startGame(myName, players, characters);
         resultPlayers.clear();
         resultArtworks.clear();
         sales.clear();

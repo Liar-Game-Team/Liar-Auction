@@ -58,6 +58,30 @@ class RoomPanelTest {
     }
 
     @Test
+    void pickCharacterOnlyBeforeReady() throws Exception {
+        List<Message> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            RoomPanel panel = new RoomPanel(sent::add);
+            panel.enter(1, "방", 6, false);
+            panel.update("영희", "철수", List.of("철수", "영희"), List.of(), List.of(),
+                    liarauction.common.Avatar.parseList("BEAR:0,BEAR:1"));
+            RoomPanel.CharacterPicker picker = panel.picker();
+            assertEquals(liarauction.common.Avatar.parse("BEAR:1"), picker.current());
+
+            picker.speciesButton(liarauction.common.Avatar.Species.RABBIT).doClick();
+            assertEquals(Message.of(Protocol.REQ_CHARACTER, "RABBIT", 1), sent.get(sent.size() - 1));
+            picker.colorButton(4).doClick();
+            assertEquals(Message.of(Protocol.REQ_CHARACTER, "BEAR", 4), sent.get(sent.size() - 1),
+                    "서버가 바꿔 주기 전이라 지금 동물(곰) 기준");
+
+            panel.update("영희", "철수", List.of("철수", "영희"), List.of("영희"), List.of(),
+                    liarauction.common.Avatar.parseList("BEAR:0,RABBIT:1"));
+            assertFalse(picker.speciesButton(liarauction.common.Avatar.Species.CAT).isEnabled(), "준비하면 못 바꿈");
+            assertFalse(picker.colorButton(2).isEnabled());
+        });
+    }
+
+    @Test
     void otherPlayersToggleReady() throws Exception {
         AtomicReference<Message> sent = new AtomicReference<>();
         SwingUtilities.invokeAndWait(() -> {
