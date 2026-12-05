@@ -66,7 +66,7 @@ public final class HostPanel extends JPanel {
         speech.setFocusable(false);
         speech.setLineWrap(true);
         speech.setWrapStyleWord(true);
-        speech.setFont(Theme.BODY.deriveFont(17f));
+        speech.setFont(Theme.BODY.deriveFont(16f));
         speech.setForeground(Theme.TEXT);
         bubble.add(name, BorderLayout.NORTH);
         bubble.add(speech, BorderLayout.CENTER);
