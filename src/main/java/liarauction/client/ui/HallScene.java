@@ -14,12 +14,12 @@ import java.awt.RadialGradientPaint;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.geom.Point2D;
-import java.awt.image.BufferedImage;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 
 /**
- * 경매장 한 장면 (#76). 금테 네모 안에 벽·바닥·작품·경매사·참가자를 한 그림처럼 그린다.
+ * 경매장 (#76). 창 전체가 하나의 경매장이고(배경은 게임 화면이 {@link #paintScene}으로 창 전체에 그림),
+ * 이 패널은 그 안에서 작품·경매사·참가자 자리를 잡는다. 소문·아이템, 입찰, 상태줄은 같은 경매장 안에 떠 있는 판.
  * <pre>
  *   ┌──────────────────────────────────┐
  *   │  경매사   [작품 액자]  제목·현재가 │  ← 뒤쪽 벽 (조명)
@@ -31,20 +31,19 @@ import javax.swing.JPanel;
  */
 final class HallScene extends JPanel {
 
-    /** 금테 두께 */
-    static final int FRAME = 8;
+    /** 위 휘장 높이: 상태줄은 그 아래에 둔다 */
+    static final int VALANCE = 34;
 
     private final JComponent stage;
     private final HostPanel host;
     private final JComponent seats;
     private boolean full;
-    private BufferedImage cache;
 
     HallScene(JComponent stage, HostPanel host, JComponent seats) {
         this.stage = stage;
         this.host = host;
         this.seats = seats;
-        setOpaque(true);
+        setOpaque(false);
         setLayout(new SceneLayout());
         // 먼저 넣은 것이 위에 그려진다
         add(stage);
@@ -73,8 +72,8 @@ final class HallScene extends JPanel {
     private final class SceneLayout implements LayoutManager {
         @Override
         public void layoutContainer(Container parent) {
-            int x0 = FRAME + 4;
-            int y0 = FRAME + 4;
+            int x0 = 0;
+            int y0 = 0;
             int w = parent.getWidth() - 2 * x0;
             int h = parent.getHeight() - 2 * y0;
             if (full) {
@@ -118,30 +117,18 @@ final class HallScene extends JPanel {
         }
     }
 
-    @Override
-    protected void paintComponent(Graphics g) {
-        int w = getWidth();
-        int h = getHeight();
-        if (w <= 0 || h <= 0) {
-            return;
-        }
-        if (cache == null || cache.getWidth() != w || cache.getHeight() != h) {
-            cache = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
-            Graphics2D g2 = cache.createGraphics();
-            paintScene(g2, w, h);
-            g2.dispose();
-        }
-        g.drawImage(cache, 0, 0, null);
-    }
-
     /**
      * 장면 배경 (실제 경매장처럼): 위에 붉은 휘장, 양옆 커튼, 무늬 벽과 기둥, 아래쪽 나무 벽판,
      * 원근이 있는 카펫과 가운데 통로, 경매사·작품을 비추는 조명, 관람석 앞 차단봉과 벨벳 줄.
      */
-    static void paintScene(Graphics2D g, int w, int h) {
+    static void paintScene(Graphics2D g, int w, int h, Rectangle scene) {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        int floor = floorY(h);
-        int wainTop = floor - (int) (h * 0.12);
+        // 벽·바닥·휘장은 창 전체에, 통로·조명·차단봉은 장면(작품·경매사·자리) 자리에 맞춘다
+        int sx = scene.x;
+        int sw = scene.width;
+        int sh = scene.height;
+        int floor = scene.y + floorY(sh);
+        int wainTop = floor - (int) (sh * 0.12);
 
         // ── 벽: 따뜻한 나무색, 위쪽에 마름모 무늬
         g.setPaint(new GradientPaint(0, 0, new Color(0x3B, 0x2D, 0x21), 0, floor, new Color(0x26, 0x1C, 0x15)));
@@ -149,8 +136,9 @@ final class HallScene extends JPanel {
         lattice(g, 0, 0, w, wainTop, Math.max(22, h / 22));
         // 기둥 (얕게 튀어나온 벽기둥)
         int pw = Math.max(14, w / 55);
-        for (float px : new float[] {0.075f, 0.30f, 0.52f, 0.74f, 0.925f}) {
-            pilaster(g, (int) (w * px) - pw / 2, 0, pw, wainTop);
+        int pillars = Math.max(4, w / 260);
+        for (int i = 0; i <= pillars; i++) {
+            pilaster(g, (int) (w * (0.06f + 0.88f * i / pillars)) - pw / 2, 0, pw, wainTop);
         }
         // 아래쪽 나무 벽판 (금색 테 사각 몰딩)
         g.setPaint(new GradientPaint(0, wainTop, new Color(0x2B, 0x1F, 0x16), 0, floor, new Color(0x1E, 0x15, 0x10)));
@@ -177,7 +165,7 @@ final class HallScene extends JPanel {
         // ── 바닥: 원근이 있는 버건디 카펫
         g.setPaint(new GradientPaint(0, floor, new Color(0x40, 0x0E, 0x18), 0, h, new Color(0x7C, 0x1D, 0x2D)));
         g.fillRect(0, floor, w, h - floor);
-        float vx = w / 2f;
+        float vx = sx + sw / 2f;
         float vy = floor - h * 0.9f;
         float depth = (floor - h) / (vy - h);
         // 카펫 결 (멀수록 촘촘한 가로줄, 소실점으로 모이는 세로줄)
@@ -191,7 +179,7 @@ final class HallScene extends JPanel {
             g.drawLine(Math.round(bx + (vx - bx) * depth), floor, Math.round(bx), h);
         }
         // 가운데 통로: 밝은 카펫 + 금색 테두리 + 마름모 무늬
-        float near = w * 0.17f;
+        float near = sw * 0.17f;
         float far = near * (1 - depth);
         Polygon aisle = new Polygon(
                 new int[] {Math.round(vx - far), Math.round(vx + far), Math.round(vx + near), Math.round(vx - near)},
@@ -222,55 +210,35 @@ final class HallScene extends JPanel {
         g.fillRect(0, floor, w, (int) (h * 0.05) + 1);
 
         // ── 조명: 천장에서 작품과 경매사로 떨어지는 빛줄기
-        beam(g, w * 0.60f, 0, w * 0.30f, w * 0.80f, h * 0.62f, 34);
-        beam(g, w * 0.11f, 0, w * 0.01f, w * 0.23f, h * 0.70f, 30);
-        spot(g, w * 0.60f, h * 0.05f, Math.max(w, h) * 0.50f, 60);
-        spot(g, w * 0.11f, h * 0.30f, Math.max(w, h) * 0.22f, 45);
+        int top = scene.y;
+        beam(g, sx + sw * 0.60f, 0, sx + sw * 0.30f, sx + sw * 0.80f, top + sh * 0.62f, 34);
+        beam(g, sx + sw * 0.11f, 0, sx + sw * 0.01f, sx + sw * 0.23f, top + sh * 0.70f, 30);
+        spot(g, sx + sw * 0.60f, top + sh * 0.05f, Math.max(sw, sh) * 0.50f, 60);
+        spot(g, sx + sw * 0.11f, top + sh * 0.30f, Math.max(sw, sh) * 0.22f, 45);
 
         // ── 관람석 앞 차단봉과 벨벳 줄 (가운데 통로는 열어 둠)
-        int postTop = (int) (h * 0.665);
-        int postBase = (int) (h * 0.735);
+        int postTop = top + (int) (sh * 0.665);
+        int postBase = top + (int) (sh * 0.735);
         float[] posts = {0.035f, 0.205f, 0.375f, 0.625f, 0.795f, 0.965f};
         for (int i = 0; i + 1 < posts.length; i++) {
             if (i == 2) {
                 continue;
             }
-            rope(g, (int) (w * posts[i]), (int) (w * posts[i + 1]), postTop + 5, (int) (h * 0.035));
+            rope(g, sx + (int) (sw * posts[i]), sx + (int) (sw * posts[i + 1]), postTop + 5, (int) (sh * 0.035));
         }
         for (float px : posts) {
-            post(g, (int) (w * px), postTop, postBase);
+            post(g, sx + (int) (sw * px), postTop, postBase);
         }
 
         // ── 위 휘장과 양옆 커튼
         curtain(g, 0, Math.max(30, (int) (w * 0.05)), h, false);
         curtain(g, w, Math.max(30, (int) (w * 0.05)), h, true);
-        valance(g, w, Math.max(16, (int) (h * 0.045)));
+        valance(g, w, VALANCE);
 
         // 가장자리 어둡게
         g.setPaint(new RadialGradientPaint(new Point2D.Float(w / 2f, h * 0.45f), Math.max(w, h) * 0.72f,
                 new float[] {0.55f, 1f}, new Color[] {new Color(0, 0, 0, 0), new Color(0, 0, 0, 130)}));
         g.fillRect(0, 0, w, h);
-
-        // 금테
-        g.setStroke(new BasicStroke(2f));
-        g.setColor(Theme.GOLD_DIM);
-        g.drawRect(1, 1, w - 3, h - 3);
-        g.setStroke(new BasicStroke(4f));
-        g.setColor(Theme.GOLD);
-        g.drawRect(5, 5, w - 11, h - 11);
-        g.setStroke(new BasicStroke(1f));
-        g.setColor(Theme.GOLD_DIM);
-        g.drawRect(FRAME, FRAME, w - 2 * FRAME - 1, h - 2 * FRAME - 1);
-    }
-
-    /** 장면 바깥 바탕: 어두운 벽에 옅은 마름모 무늬 */
-    static void paintBackdrop(Graphics2D g, int w, int h) {
-        g.setPaint(new GradientPaint(0, 0, new Color(0x22, 0x1A, 0x14), 0, h, Theme.WALL));
-        g.fillRect(0, 0, w, h);
-        java.awt.Composite saved = g.getComposite();
-        g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.5f));
-        lattice(g, 0, 0, w, h, 30);
-        g.setComposite(saved);
     }
 
     private static void lattice(Graphics2D g, int x, int y, int w, int h, int step) {
