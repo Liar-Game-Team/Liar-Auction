@@ -45,6 +45,8 @@ public final class Protocol {
     public static final String REQ_READY = "REQ_READY";
     /** {@code REQ_START} 방장만, 2명 이상이고 나머지가 모두 준비했을 때 게임 시작 */
     public static final String REQ_START = "REQ_START";
+    /** {@code REQ_RETURN_ROOM} 게임이 끝난 뒤 경매장에서 결과를 보다가 같은 방 대기실로 돌아가기 */
+    public static final String REQ_RETURN_ROOM = "REQ_RETURN_ROOM";
     /** {@code REQ_DRAWING|pixels} 16×16 픽셀 그림 제출 */
     public static final String REQ_DRAWING = "REQ_DRAWING";
     /** {@code REQ_DRAWING_VOTE|artist} 투표할 작품의 제출자 */
@@ -67,9 +69,10 @@ public final class Protocol {
     /** {@code ROOM_LEFT} 방에서 나와 방 목록 화면으로 */
     public static final String ROOM_LEFT = "ROOM_LEFT";
     /**
-     * {@code ROOM_STATE|host|players|readyPlayers} 방 대기 상태. 입장·퇴장·준비가 바뀔 때마다,
-     * 게임이 끝나 방으로 돌아올 때 전송. players·readyPlayers는 입장 순서대로
-     * {@link #LIST_SEPARATOR}로 이은 닉네임 (준비한 사람이 없으면 빈 문자열)
+     * {@code ROOM_STATE|host|players|readyPlayers|viewingResults} 방 대기 상태. 입장·퇴장·준비가 바뀔 때마다,
+     * 게임이 끝난 뒤 "대기실로"를 누를 때 전송 (아직 결과를 보고 있는 사람에게는 보내지 않음).
+     * 목록은 모두 입장 순서대로 {@link #LIST_SEPARATOR}로 이은 닉네임 (없으면 빈 문자열),
+     * viewingResults는 아직 경매장에서 지난 게임 결과를 보고 있는 사람
      */
     public static final String ROOM_STATE = "ROOM_STATE";
     /** {@code GAME_START|players|startCash|totalRounds} 게임 시작. players는 입장 순서대로 쉼표로 이은 닉네임 */
@@ -105,7 +108,10 @@ public final class Protocol {
     public static final String RESULT_PLAYER = "RESULT_PLAYER";
     /** {@code RESULT_ARTWORK|round|title|artist|grade|value|owner} 작품 진위 공개 한 줄 (유찰이면 owner = 유찰) */
     public static final String RESULT_ARTWORK = "RESULT_ARTWORK";
-    /** {@code GAME_OVER|winner|details} 최종 결과 (결과 줄을 다 보낸 뒤), 1등이 여러 명이면 winner = {@link #DRAW} */
+    /**
+     * {@code GAME_OVER|winner|details} 최종 결과 (결과 줄을 다 보낸 뒤), 1등이 여러 명이면 winner = {@link #DRAW}.
+     * 받은 뒤에도 경매장에 남아 채팅할 수 있고, {@link #REQ_RETURN_ROOM} 또는 {@link #REQ_LEAVE_ROOM}으로 나간다
+     */
     public static final String GAME_OVER = "GAME_OVER";
     /** {@code ERROR|reason} 잘못된 요청 등 */
     public static final String ERROR = "ERROR";
@@ -137,6 +143,7 @@ public final class Protocol {
             Map.entry(REQ_LEAVE_ROOM, 0),
             Map.entry(REQ_READY, 1),
             Map.entry(REQ_START, 0),
+            Map.entry(REQ_RETURN_ROOM, 0),
             Map.entry(REQ_DRAWING, 1),
             Map.entry(REQ_DRAWING_VOTE, 1),
             Map.entry(LOGIN_OK, 1),
@@ -144,7 +151,7 @@ public final class Protocol {
             Map.entry(ROOM_LIST, 1),
             Map.entry(ROOM_JOINED, 4),
             Map.entry(ROOM_LEFT, 0),
-            Map.entry(ROOM_STATE, 3),
+            Map.entry(ROOM_STATE, 4),
             Map.entry(GAME_START, 3),
             Map.entry(BROADCAST_CHAT, 2),
             Map.entry(START_ROUND, 4),
