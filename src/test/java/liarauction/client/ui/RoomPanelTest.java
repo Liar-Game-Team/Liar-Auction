@@ -46,6 +46,18 @@ class RoomPanelTest {
     }
 
     @Test
+    void playersStillViewingResultsBlockTheStart() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            RoomPanel panel = new RoomPanel(m -> { });
+            panel.enter(1, "방", 6, false);
+            JButton start = button(panel, "게임 시작");
+            panel.update("철수", "철수", List.of("철수", "영희"), List.of(), List.of("영희"));
+            assertFalse(start.isEnabled(), "결과를 보는 사람이 있으면 시작 못 함");
+            assertTrue(labels(panel).contains("지난 게임 결과를 보고 있는 사람이 돌아오면 시작할 수 있습니다"));
+        });
+    }
+
+    @Test
     void otherPlayersToggleReady() throws Exception {
         AtomicReference<Message> sent = new AtomicReference<>();
         SwingUtilities.invokeAndWait(() -> {
