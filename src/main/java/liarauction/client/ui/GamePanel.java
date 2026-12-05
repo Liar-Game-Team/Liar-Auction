@@ -210,12 +210,10 @@ public final class GamePanel extends JPanel {
         return holder;
     }
 
-    /** 장면 바깥은 무늬 없는 어두운 바탕 (장면만 경매장으로 보이게) */
+    /** 장면 바깥은 옅은 무늬의 어두운 바탕 (장면만 경매장으로 보이게) */
     @Override
     protected void paintComponent(java.awt.Graphics g) {
-        java.awt.Graphics2D g2 = (java.awt.Graphics2D) g;
-        g2.setPaint(new java.awt.GradientPaint(0, 0, Theme.WALL_LIGHT.darker(), 0, getHeight(), Theme.WALL));
-        g2.fillRect(0, 0, getWidth(), getHeight());
+        HallScene.paintBackdrop((java.awt.Graphics2D) g, getWidth(), getHeight());
     }
 
     /** 그림판·결과처럼 장면 전체를 쓸 때는 경매사·자리·입찰 버튼을 숨긴다 */
