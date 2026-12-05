@@ -14,7 +14,7 @@ import liarauction.common.Avatar;
  * 참가자 동물 캐릭터 그리기 (#75). 100×100 좌표로 그리고 크기에 맞춰 늘린다.
  * <ul>
  *   <li>앞모습: 대기실 미리보기·참가자 목록 (얼굴이 보임)</li>
- *   <li>뒷모습: 게임 화면 자리 (경매사와 작품을 바라보고 의자에 앉은 모습)</li>
+ *   <li>뒷모습: 게임 화면 자리 (경매사와 작품을 바라보는 모습)</li>
  * </ul>
  * 동물마다 귀 모양이 다르고, 털 색은 {@link #FUR} 중 하나. 더 예쁜 그림은 #74(파트 A)에서.
  */
@@ -99,22 +99,20 @@ final class AnimalPainter {
     }
 
     private static void paintBack(Graphics2D g, Avatar.Species species, Color fur) {
-        // 어깨 (정장 뒤판)
+        // 바닥 그림자
+        g.setColor(new Color(0, 0, 0, 70));
+        g.fillOval(18, 88, 64, 12);
+        // 어깨 (정장 뒤판, 가운데 솔기)
         g.setColor(SUIT);
-        g.fillRoundRect(22, 56, 56, 44, 24, 24);
+        g.fillRoundRect(20, 56, 60, 40, 30, 30);
+        g.setColor(new Color(0x1C, 0x21, 0x2A));
+        g.drawLine(50, 62, 50, 94);
         paintEars(g, species, fur, true);
         // 뒤통수
         g.setColor(fur);
         g.fillOval(30, 22, 40, 40);
-        g.setColor(new Color(0, 0, 0, 40));
-        g.fillOval(36, 44, 28, 16);
-        // 의자 등받이 (앞쪽에 있어서 몸 아래를 가림)
-        g.setColor(Theme.GOLD_DIM);
-        g.fillRoundRect(16, 66, 68, 36, 14, 14);
-        g.setColor(Theme.CARPET);
-        g.fillRoundRect(20, 70, 60, 30, 10, 10);
-        g.setColor(new Color(201, 165, 75, 120));
-        g.drawLine(50, 72, 50, 98);
+        g.setColor(new Color(0, 0, 0, 35));
+        g.fillOval(36, 46, 28, 14);
     }
 
     /** 귀: 동물마다 모양이 다르다 */
