@@ -180,13 +180,24 @@ public final class HostPanel extends JPanel {
         speech.setText(fullText.substring(0, shown));
     }
 
+    /** 경매장 장면이 정해 준 자리 (null이면 경매사 가운데, 말풍선 오른쪽) */
+    private java.awt.Rectangle figureAt;
+    private java.awt.Rectangle bubbleAt;
+
+    /** 경매장 장면(#76)에서 경매사와 말풍선 자리를 정한다 (이 패널 좌표) */
+    void place(java.awt.Rectangle figure, java.awt.Rectangle bubble) {
+        this.figureAt = figure;
+        this.bubbleAt = bubble;
+        doLayout();
+    }
+
     /** 경매사 그림 (테스트용) */
     AuctioneerFigure figure() {
         return figure;
     }
 
     /** 경매사는 가운데, 말풍선은 경매사 오른쪽 (자리가 모자라면 남은 폭만큼) */
-    private static final class CenterLayout implements java.awt.LayoutManager {
+    private final class CenterLayout implements java.awt.LayoutManager {
         private final java.awt.Component figure;
         private final java.awt.Component bubble;
 
@@ -197,6 +208,11 @@ public final class HostPanel extends JPanel {
 
         @Override
         public void layoutContainer(java.awt.Container parent) {
+            if (figureAt != null && bubbleAt != null) {
+                figure.setBounds(figureAt);
+                bubble.setBounds(bubbleAt);
+                return;
+            }
             int w = parent.getWidth();
             int h = parent.getHeight();
             int size = Math.min(h, w / 3);
