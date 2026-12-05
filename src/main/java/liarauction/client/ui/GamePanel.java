@@ -66,7 +66,7 @@ public final class GamePanel extends JPanel {
     private int currentRound;
     /** 게임이 끝난 뒤 보이는 막대: 결과 다시 보기, 대기실로, 방 나가기 (#78) */
     private final EndBar endBar;
-    /** 경매장 장면: 금테 네모 안에 작품·경매사·참가자 (#76) */
+    /** 경매장 안 작품·경매사·참가자 자리 (#76). 배경은 이 패널이 창 전체에 그림 */
     private final HallScene scene;
     /** 오른쪽 아래 입찰 버튼 (소문·아이템 창 밑) */
     private final JPanel bidBox;
@@ -87,7 +87,7 @@ public final class GamePanel extends JPanel {
 
         endBar = new EndBar(sender, this::toggleResult);
         JPanel board = Theme.clear(new JPanel(new BorderLayout(10, 10)));
-        board.setBorder(javax.swing.BorderFactory.createEmptyBorder(14, 14, 58, 14));
+        board.setBorder(javax.swing.BorderFactory.createEmptyBorder(HallScene.VALANCE + 8, 18, 58, 18));
         JPanel north = Theme.clear(new JPanel(new BorderLayout(0, 6)));
         north.add(status, BorderLayout.NORTH);
         north.add(endBar, BorderLayout.SOUTH);
@@ -95,10 +95,25 @@ public final class GamePanel extends JPanel {
         // 가운데는 경매장 장면만 (#76): 작품(쉬는 시간엔 그림판, 끝나면 결과), 작품 옆 연단의 경매사,
         // 앞쪽 바닥에 경매사를 바라보는 참가자. 입찰 버튼은 오른쪽 소문·아이템 창 밑으로
         scene = new HallScene(stageContent, host, players);
+        scene.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                repaint();
+            }
+
+            @Override
+            public void componentMoved(java.awt.event.ComponentEvent e) {
+                repaint();
+            }
+        });
         board.add(scene, BorderLayout.CENTER);
         JPanel bidBar = auction.bidBar();
         bidBar.setLayout(new java.awt.GridLayout(1, 0, 6, 0));
-        bidBox = Theme.card(new JPanel(new BorderLayout()), "입찰");
+        bidBox = Theme.glass(new JPanel(new BorderLayout()), "입찰");
+        // 상태줄·소문·아이템·결과 막대도 칸으로 나누지 않고 경매장 안에 떠 있는 판으로
+        Theme.glass(status, null);
+        Theme.glass(info, "소문 및 아이템 (나만 보임)");
+        Theme.glass(endBar, null);
         bidBox.add(bidBar, BorderLayout.CENTER);
         JPanel side = Theme.clear(new JPanel(new BorderLayout(0, 8)));
         side.add(info, BorderLayout.CENTER);
@@ -222,10 +237,28 @@ public final class GamePanel extends JPanel {
         return holder;
     }
 
-    /** 장면 바깥은 옅은 무늬의 어두운 바탕 (장면만 경매장으로 보이게) */
+    private java.awt.image.BufferedImage hallCache;
+    private java.awt.Rectangle hallSceneAt;
+
+    /** 창 전체가 하나의 경매장 (#76): 작품·경매사 자리에 맞춰 통로·조명·차단봉을 그림 */
     @Override
     protected void paintComponent(java.awt.Graphics g) {
-        HallScene.paintBackdrop((java.awt.Graphics2D) g, getWidth(), getHeight());
+        int w = getWidth();
+        int h = getHeight();
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        java.awt.Rectangle at = scene.getParent() == null || scene.getWidth() <= 0
+                ? new java.awt.Rectangle(0, 0, w, h)
+                : javax.swing.SwingUtilities.convertRectangle(scene.getParent(), scene.getBounds(), this);
+        if (hallCache == null || hallCache.getWidth() != w || hallCache.getHeight() != h || !at.equals(hallSceneAt)) {
+            hallCache = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D g2 = hallCache.createGraphics();
+            HallScene.paintScene(g2, w, h, at);
+            g2.dispose();
+            hallSceneAt = at;
+        }
+        g.drawImage(hallCache, 0, 0, null);
     }
 
     /** 그림판·결과처럼 장면 전체를 쓸 때는 경매사·자리·입찰 버튼을 숨긴다 */
