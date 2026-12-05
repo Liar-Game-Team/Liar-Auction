@@ -204,7 +204,8 @@ public final class HostPanel extends JPanel {
             figure.setBounds(fx, h - size, size, size);
             int bx = fx + size - 6;
             int bw = Math.min(BUBBLE_WIDTH, w - bx);
-            bubble.setBounds(bx, 0, Math.max(0, bw), Math.max(0, h - 30));
+            int bh = Math.min(h - 20, 130);
+            bubble.setBounds(bx, h - size + size / 8, Math.max(0, bw), Math.max(0, bh));
         }
 
         @Override
