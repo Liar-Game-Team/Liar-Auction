@@ -16,7 +16,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class MultiplayerCompletionTest {
     @ParameterizedTest
     @ValueSource(ints = {2, 3, 4, 5, 6})
-    @Timeout(15)
+    @Timeout(value = 15, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void everyPlayerReceivesACompleteGameIncludingBreakAndResults(int playerCount) throws Exception {
         AuctionServer server = new AuctionServer(0, new AuctionTiming(
                 Duration.ofMillis(35), Duration.ofMillis(20), Duration.ofMillis(20),
@@ -74,6 +74,8 @@ class MultiplayerCompletionTest {
                 assertEquals(1, missions);
                 assertEquals(playerCount, results);
                 assertEquals(totalRounds, artworkResults);
+                // 결과를 본 뒤 "대기실로"를 누르면 방 대기 상태가 온다 (#78)
+                client.send(Message.of(Protocol.REQ_RETURN_ROOM));
                 client.readUntil(Protocol.ROOM_STATE);
             }
         } finally {

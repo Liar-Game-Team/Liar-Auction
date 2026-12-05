@@ -25,7 +25,8 @@ import liarauction.server.info.InfoController;
  *
  * <p>방 규칙: 방을 만든 사람이 방장 (방장이 나가면 다음 사람). 방장을 뺀 나머지가 모두 준비하면 방장이 시작한다.
  * 게임 중 누가 나가면 남은 사람끼리 계속하고, 2명 미만이 되면 방 대기 상태로 돌아간다.
- * 게임이 끝나도 같은 사람들로 방 대기 상태로 돌아간다. 아무도 없으면 방은 닫힌다.
+ * 게임이 끝나면 방은 같은 사람들로 대기 상태가 되지만, 각자 "대기실로"를 누를 때까지는 경매장에 남아
+ * 결과를 보고 채팅할 수 있다 (#78). 아무도 없으면 방은 닫힌다.
  *
  * <p>동시성: 방 상태는 {@code this}로 동기화한다. 입찰 판정은 별도 동기화 경로로 처리해
  * 타이머의 낙찰 콜백과 lock 순서가 뒤집히지 않게 한다. 컨트롤러를 멈추는 호출과
@@ -48,6 +49,10 @@ public final class GameRoom {
     private final List<ClientHandler> sessions = new ArrayList<>();
     /** 방에서 준비한 사람 */
     private final Set<String> ready = new LinkedHashSet<>();
+    /** 게임이 끝난 뒤 아직 경매장에서 결과를 보고 있는 사람 (대기실 화면을 받지 않음, #78) */
+    private final Set<String> viewingResults = new LinkedHashSet<>();
+    /** 결과(GAME_OVER)를 받자마자, 방이 대기 상태로 바뀌기 전에 "대기실로"를 누른 사람 */
+    private final Set<String> returnedEarly = new LinkedHashSet<>();
     private GameState state = new GameState();
     private final AuctionController auction;
     private final InfoController info;
@@ -141,6 +146,10 @@ public final class GameRoom {
         }
         stopControllers();
         synchronized (this) {
+            // 결과를 본 사람부터 각자 대기실로 돌아온다
+            viewingResults.addAll(nicknames());
+            viewingResults.removeAll(returnedEarly);
+            returnedEarly.clear();
             resetToWaiting();
             resetting = false;
         }
@@ -210,6 +219,8 @@ public final class GameRoom {
             }
             nickname = handler.nickname();
             ready.remove(nickname);
+            viewingResults.remove(nickname);
+            returnedEarly.remove(nickname);
             state.removePlayer(nickname);
             auction.onPlayerLeft(nickname);
             if (sessions.isEmpty()) {
@@ -245,6 +256,7 @@ public final class GameRoom {
                 case Protocol.REQ_CHAT -> broadcast(Message.of(Protocol.BROADCAST_CHAT, nickname, msg.arg(0)));
                 case Protocol.REQ_READY -> setReady(nickname, msg.boolArg(0));
                 case Protocol.REQ_START -> requestStart(nickname);
+                case Protocol.REQ_RETURN_ROOM -> returnFromResults(nickname);
                 case Protocol.REQ_USE_ITEM -> info.onUseItem(player, Item.parse(msg.arg(0)));
                 case Protocol.REQ_DRAWING -> auction.onDrawing(player, msg.arg(0));
                 case Protocol.REQ_DRAWING_VOTE -> auction.onDrawingVote(player, msg.arg(0));
@@ -258,9 +270,25 @@ public final class GameRoom {
         }
     }
 
+    /** 게임 결과를 보던 사람이 "대기실로"를 눌렀을 때 (#78) */
+    private void returnFromResults(String nickname) {
+        if (state.phase() == Phase.GAME_OVER) {
+            // 결과는 보냈지만 아직 대기 상태로 바뀌기 전: 바뀔 때 바로 대기실 화면을 받는다
+            returnedEarly.add(nickname);
+            return;
+        }
+        if (inGame() || resetting || !viewingResults.remove(nickname)) {
+            throw new IllegalStateException("돌아갈 대기실이 없습니다 (게임이 끝난 뒤에 누를 수 있습니다)");
+        }
+        broadcastRoomState();
+    }
+
     private void setReady(String nickname, boolean isReady) {
         if (inGame() || resetting) {
             throw new IllegalStateException("게임 시작 전에만 준비할 수 있습니다");
+        }
+        if (viewingResults.contains(nickname)) {
+            throw new IllegalStateException("대기실로 돌아온 뒤에 준비할 수 있습니다");
         }
         if (isReady) {
             ready.add(nickname);
@@ -276,6 +304,9 @@ public final class GameRoom {
         }
         if (!nickname.equals(host())) {
             throw new IllegalStateException("방장만 시작할 수 있습니다");
+        }
+        if (!viewingResults.isEmpty()) {
+            throw new IllegalStateException("아직 결과를 보고 있는 사람: " + String.join(", ", viewingResults));
         }
         if (!state.hasEnoughPlayers()) {
             throw new IllegalStateException(GameConfig.MIN_PLAYERS + "명 이상 모여야 시작할 수 있습니다");
@@ -299,12 +330,16 @@ public final class GameRoom {
                 String.join(Protocol.LIST_SEPARATOR, names), GameConfig.START_CASH, totalRounds));
         AuctionServer.log("게임 시작: #" + id + " " + state.players() + ", " + totalRounds + "라운드");
         ready.clear();
+        returnedEarly.clear();
         startedSinceLastNotify = true;
         // 연결: 덱 생성·라운드 진행은 파트 A가 시작한다
         auction.onGameStart();
     }
 
-    /** 같은 사람들로 새 방 대기 상태를 만든다. 준비는 다시 해야 한다. */
+    /**
+     * 같은 사람들로 새 방 대기 상태를 만든다. 준비는 다시 해야 한다.
+     * 결과를 보고 있는 사람({@link #viewingResults})에게는 대기실 화면을 보내지 않는다.
+     */
     private void resetToWaiting() {
         state = new GameState();
         for (ClientHandler session : sessions) {
@@ -314,18 +349,29 @@ public final class GameRoom {
         broadcastRoomState();
     }
 
+    /** 대기실에 있는 사람에게 방 상태. 게임 결과를 보고 있는 사람은 빼고 보낸다 (#78) */
     private void broadcastRoomState() {
         String host = host();
         List<String> readyInOrder = new ArrayList<>();
+        List<String> viewingInOrder = new ArrayList<>();
         for (String n : nicknames()) {
             if (ready.contains(n)) {
                 readyInOrder.add(n);
             }
+            if (viewingResults.contains(n)) {
+                viewingInOrder.add(n);
+            }
         }
-        broadcast(Message.of(Protocol.ROOM_STATE,
+        Message state = Message.of(Protocol.ROOM_STATE,
                 host == null ? "" : host,
                 String.join(Protocol.LIST_SEPARATOR, nicknames()),
-                String.join(Protocol.LIST_SEPARATOR, readyInOrder)));
+                String.join(Protocol.LIST_SEPARATOR, readyInOrder),
+                String.join(Protocol.LIST_SEPARATOR, viewingInOrder));
+        for (ClientHandler s : sessions) {
+            if (!viewingResults.contains(s.nickname())) {
+                s.send(state);
+            }
+        }
     }
 
     private List<String> nicknames() {

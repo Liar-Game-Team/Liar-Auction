@@ -27,6 +27,9 @@ public final class InfoPanel extends JPanel {
             JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
     private final JButton certificateButton = new JButton();
     private final JButton jammerButton = new JButton();
+    /** 보유 작품 창 열기 (#77) */
+    private final JButton ownedButton = new JButton("보유 작품 (0)");
+    private Runnable ownedAction = () -> { };
     private int certificates;
     private int jammers;
     private int round;
@@ -67,7 +70,11 @@ public final class InfoPanel extends JPanel {
         buttons.add(certificateButton);
         buttons.add(jammerButton);
         itemPanel.add(buttons, BorderLayout.CENTER);
-        add(itemPanel, BorderLayout.SOUTH);
+        ownedButton.addActionListener(e -> ownedAction.run());
+        JPanel south = Theme.clear(new JPanel(new BorderLayout(0, 6)));
+        south.add(itemPanel, BorderLayout.CENTER);
+        south.add(ownedButton, BorderLayout.SOUTH);
+        add(south, BorderLayout.SOUTH);
         updateInventory();
     }
 
@@ -119,6 +126,21 @@ public final class InfoPanel extends JPanel {
         updateInventory();
     }
 
+    /** "보유 작품" 버튼을 누르면 할 일 */
+    public void setOwnedAction(Runnable action) {
+        this.ownedAction = action;
+    }
+
+    /** 보유 작품 수 표시 */
+    public void setOwnedCount(int count) {
+        ownedButton.setText("보유 작품 (" + count + ")");
+    }
+
+    /** 보유 작품 버튼 (테스트용) */
+    JButton ownedButton() {
+        return ownedButton;
+    }
+
     public void addLine(String text) {
         append(text);
     }
@@ -127,6 +149,7 @@ public final class InfoPanel extends JPanel {
         infoArea.setText("");
         missionArea.setText("");
         missionBox.setVisible(false);
+        setOwnedCount(0);
         certificates = 0;
         jammers = 0;
         round = 0;

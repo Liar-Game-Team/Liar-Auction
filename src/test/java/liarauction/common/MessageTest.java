@@ -75,7 +75,7 @@ class MessageTest {
     void multiplayerBreakAndDrawingMessagesRoundTrip() {
         String pixels = "123456" + "0".repeat(250);
         List<Message> messages = List.of(
-                Message.of(Protocol.ROOM_STATE, "alice", "alice,bob", "bob"),
+                Message.of(Protocol.ROOM_STATE, "alice", "alice,bob", "bob", ""),
                 Message.of(Protocol.PHASE, Phase.BREAK_TIME.name(), 60),
                 Message.of(Protocol.PHASE, Phase.BREAK_VOTE.name(), 30),
                 Message.of(Protocol.MISSION, "비밀 임무"),

@@ -46,6 +46,18 @@ class RoomPanelTest {
     }
 
     @Test
+    void playersStillViewingResultsBlockTheStart() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            RoomPanel panel = new RoomPanel(m -> { });
+            panel.enter(1, "방", 6, false);
+            JButton start = button(panel, "게임 시작");
+            panel.update("철수", "철수", List.of("철수", "영희"), List.of(), List.of("영희"));
+            assertFalse(start.isEnabled(), "결과를 보는 사람이 있으면 시작 못 함");
+            assertTrue(labels(panel).contains("지난 게임 결과를 보고 있는 사람이 돌아오면 시작할 수 있습니다"));
+        });
+    }
+
+    @Test
     void otherPlayersToggleReady() throws Exception {
         AtomicReference<Message> sent = new AtomicReference<>();
         SwingUtilities.invokeAndWait(() -> {
@@ -89,16 +101,16 @@ class RoomPanelTest {
 
     @Test
     void resultRowsParseAndWinnerText() {
-        ResultDialog.PlayerRow first = ResultDialog.PlayerRow.from(
+        ResultBoard.PlayerRow first = ResultBoard.PlayerRow.from(
                 Message.of(Protocol.RESULT_PLAYER, 1, "철수", 230, 900, 7, 100, 1230, "[큰손] 미션", true));
-        assertEquals(new ResultDialog.PlayerRow(1, "철수", 230, 900, 7, 100, 1230, "[큰손] 미션", true), first);
-        ResultDialog.PlayerRow tie = new ResultDialog.PlayerRow(1, "영희", 1230, 0, 0, 0, 1230, "", false);
-        ResultDialog.PlayerRow third = new ResultDialog.PlayerRow(3, "민수", 500, 0, 0, 0, 500, "", false);
-        assertEquals("우승: 철수", ResultDialog.winnerText(List.of(first, third)));
-        assertEquals("공동 1위: 철수, 영희", ResultDialog.winnerText(List.of(first, tie, third)));
+        assertEquals(new ResultBoard.PlayerRow(1, "철수", 230, 900, 7, 100, 1230, "[큰손] 미션", true), first);
+        ResultBoard.PlayerRow tie = new ResultBoard.PlayerRow(1, "영희", 1230, 0, 0, 0, 1230, "", false);
+        ResultBoard.PlayerRow third = new ResultBoard.PlayerRow(3, "민수", 500, 0, 0, 0, 500, "", false);
+        assertEquals("우승: 철수", ResultBoard.winnerText(List.of(first, third)));
+        assertEquals("공동 1위: 철수, 영희", ResultBoard.winnerText(List.of(first, tie, third)));
 
-        assertEquals(new ResultDialog.ArtworkRow(2, "별밤", "김화백", "명작", 512, "유찰"),
-                ResultDialog.ArtworkRow.from(Message.of(Protocol.RESULT_ARTWORK, 2, "별밤", "김화백", "명작", 512, "유찰")));
+        assertEquals(new ResultBoard.ArtworkRow(2, "별밤", "김화백", "명작", 512, "유찰"),
+                ResultBoard.ArtworkRow.from(Message.of(Protocol.RESULT_ARTWORK, 2, "별밤", "김화백", "명작", 512, "유찰")));
     }
 
     @Test
