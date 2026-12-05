@@ -51,13 +51,13 @@ class InfoControllerTest {
             bob.joinRoom(roomId);
             TestClient.startGame(alice, bob);
 
-            assertEquals(Message.of(Protocol.ITEMS, 1, 1), readUntil(alice, Protocol.ITEMS));
-            assertEquals(Message.of(Protocol.ITEMS, 1, 1), readUntil(bob, Protocol.ITEMS));
+            assertEquals(Message.of(Protocol.ITEMS, 1, 1, 1), readUntil(alice, Protocol.ITEMS));
+            assertEquals(Message.of(Protocol.ITEMS, 1, 1, 1), readUntil(bob, Protocol.ITEMS));
 
             alice.send(Message.of(Protocol.REQ_USE_ITEM, Item.CERTIFICATE.name()));
             Message result = readUntil(alice, Protocol.ITEM_RESULT);
             assertEquals(Item.CERTIFICATE.name(), result.arg(0));
-            assertEquals(Message.of(Protocol.ITEMS, 0, 1), readUntil(alice, Protocol.ITEMS));
+            assertEquals(Message.of(Protocol.ITEMS, 0, 1, 1), readUntil(alice, Protocol.ITEMS));
         }
     }
 

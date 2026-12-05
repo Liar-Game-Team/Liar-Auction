@@ -228,6 +228,7 @@ public final class GameRoom {
             characters.remove(nickname);
             state.removePlayer(nickname);
             auction.onPlayerLeft(nickname);
+            info.onPlayerLeft(nickname);
             if (sessions.isEmpty()) {
                 closed = true;
             }
@@ -263,6 +264,8 @@ public final class GameRoom {
                 case Protocol.REQ_START -> requestStart(nickname);
                 case Protocol.REQ_RETURN_ROOM -> returnFromResults(nickname);
                 case Protocol.REQ_CHARACTER -> chooseCharacter(nickname, msg.arg(0), msg.intArg(1));
+                case Protocol.REQ_STEAL -> info.duels().onSteal(player, msg.arg(0), msg.intArg(1));
+                case Protocol.REQ_DUEL_ANSWER -> info.duels().onAnswer(player, msg.intArg(0), msg.intArg(1));
                 case Protocol.REQ_USE_ITEM -> info.onUseItem(player, Item.parse(msg.arg(0)));
                 case Protocol.REQ_DRAWING -> auction.onDrawing(player, msg.arg(0));
                 case Protocol.REQ_DRAWING_VOTE -> auction.onDrawingVote(player, msg.arg(0));

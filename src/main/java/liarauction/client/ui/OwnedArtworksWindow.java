@@ -28,8 +28,12 @@ public final class OwnedArtworksWindow extends JPanel {
     /** 창 크기 */
     static final Dimension SIZE = new Dimension(340, 420);
 
-    /** 내가 가진 작품 한 점 (price는 내가 낙찰한 가격) */
-    public record Owned(int round, String title, String artist, int price, PixelDrawing drawing) {
+    /** 내가 가진 작품 한 점 (price는 낙찰가, stolen이면 결투로 뺏어 온 작품) */
+    public record Owned(int round, String title, String artist, int price, PixelDrawing drawing, boolean stolen) {
+
+        public Owned(int round, String title, String artist, int price, PixelDrawing drawing) {
+            this(round, title, artist, price, drawing, false);
+        }
     }
 
     private final JLabel titleLabel = new JLabel();
@@ -110,8 +114,9 @@ public final class OwnedArtworksWindow extends JPanel {
         thumb.setPreferredSize(new Dimension(96, 72));
         row.add(thumb, BorderLayout.WEST);
         JLabel text = new JLabel("<html><b>" + esc(o.title()) + "</b><br><font color='#9c9280'>"
-                + esc(o.artist()) + " · " + o.round() + "라운드</font><br>낙찰가 "
-                + GameConfig.money(o.price()) + "</html>");
+                + esc(o.artist()) + " · " + o.round() + "라운드</font><br>"
+                + (o.stolen() ? "결투로 뺏어 옴 (낙찰가 " + GameConfig.money(o.price()) + ")"
+                        : "낙찰가 " + GameConfig.money(o.price())) + "</html>");
         text.setFont(Theme.SMALL);
         text.setForeground(Theme.TEXT);
         row.add(text, BorderLayout.CENTER);

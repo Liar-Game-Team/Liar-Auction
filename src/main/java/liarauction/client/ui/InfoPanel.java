@@ -32,6 +32,12 @@ public final class InfoPanel extends JPanel {
     private final JButton jammerButton = new JButton();
     private final JLabel certificateCount = new JLabel();
     private final JLabel jammerCount = new JLabel();
+    /** 뺏기 (#50): 게임 중 아무 때나 */
+    private final JButton stealButton = new JButton();
+    private final JLabel stealCount = new JLabel();
+    private int steals;
+    private boolean dueling;
+    private Runnable stealAction = () -> { };
     /** 아이템 줄 (아이템이 늘면 여기에 줄을 더한다) */
     private final JPanel itemRows;
     /** 보유 작품 창 열기 (#77) */
@@ -79,6 +85,8 @@ public final class InfoPanel extends JPanel {
                 e -> sender.accept(Message.of(Protocol.REQ_USE_ITEM, Item.JAMMER.name())));
         itemRows.add(itemRow(ItemIcons.CERTIFICATE, "감정서", "이번 작품 진위·가치", certificateCount, certificateButton));
         itemRows.add(itemRow(ItemIcons.JAMMER, "교란", "다음 라운드 거짓 소문", jammerCount, jammerButton));
+        stealButton.addActionListener(e -> stealAction.run());
+        itemRows.add(itemRow(ItemIcons.STEAL, "뺏기", "아무 때나: 상대 작품을 걸고 미니게임 결투", stealCount, stealButton));
         itemPanel.add(itemRows, BorderLayout.CENTER);
         ownedButton.addActionListener(e -> ownedAction.run());
         JPanel south = Theme.clear(new JPanel(new BorderLayout(0, 6)));
@@ -105,17 +113,40 @@ public final class InfoPanel extends JPanel {
         String label = switch (Item.valueOf(item)) {
             case CERTIFICATE -> "감정서";
             case JAMMER -> "교란";
+            case STEAL -> "뺏기";
         };
         append("[" + label + "] " + text);
     }
 
     public void updateItems(int certificates, int jammers) {
-        if (certificates < 0 || jammers < 0) {
+        updateItems(certificates, jammers, steals);
+    }
+
+    /** {@code ITEMS|certificates|jammers|steals} */
+    public void updateItems(int certificates, int jammers, int steals) {
+        if (certificates < 0 || jammers < 0 || steals < 0) {
             throw new IllegalArgumentException("아이템 수는 음수일 수 없습니다");
         }
         this.certificates = certificates;
         this.jammers = jammers;
+        this.steals = steals;
         updateInventory();
+    }
+
+    /** "뺏기" 사용을 누르면 할 일 (대상 고르기 창) */
+    public void setStealAction(Runnable action) {
+        this.stealAction = action;
+    }
+
+    /** 내가 결투 중이면 뺏기를 막는다 */
+    public void setDueling(boolean dueling) {
+        this.dueling = dueling;
+        updateInventory();
+    }
+
+    /** 뺏기 사용 버튼 (테스트용) */
+    JButton stealButton() {
+        return stealButton;
     }
 
     public void setRound(int round) {
@@ -162,6 +193,8 @@ public final class InfoPanel extends JPanel {
         setOwnedCount(0);
         certificates = 0;
         jammers = 0;
+        steals = 0;
+        dueling = false;
         round = 0;
         phase = Phase.WAITING;
         updateInventory();
@@ -178,6 +211,10 @@ public final class InfoPanel extends JPanel {
         jammerButton.setEnabled(
                 revealPhase && jammers > 0 && round > 0 && round < totalRounds);
         jammerButton.setToolTipText(round >= totalRounds ? "마지막 라운드에는 쓸 수 없습니다" : "다음 라운드 거짓 소문");
+        setCount(stealCount, steals);
+        stealButton.setText("사용");
+        boolean playing = phase != Phase.WAITING && phase != Phase.GAME_OVER && round > 0;
+        stealButton.setEnabled(playing && steals > 0 && !dueling);
     }
 
     private static void setCount(JLabel label, int count) {

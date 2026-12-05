@@ -58,6 +58,12 @@ public final class GamePanel extends JPanel {
     /** 내가 가진 작품 (#77) */
     private final List<OwnedArtworksWindow.Owned> owned = new ArrayList<>();
     private final OwnedArtworksWindow ownedWindow = new OwnedArtworksWindow();
+    /** 라운드 → 지금 가진 사람 (낙찰, 결투로 바뀜) (#50) */
+    private final Map<Integer, String> owners = new HashMap<>();
+    /** 지금 게임에 남은 사람 */
+    private final List<String> playing = new ArrayList<>();
+    private final StealPicker stealPicker;
+    private final DuelWindow duelWindow;
     /** 감정서 두루마리 (#13) */
     private final CertificateScroll scroll = new CertificateScroll();
     private String currentTitle = "";
@@ -80,6 +86,9 @@ public final class GamePanel extends JPanel {
         stageContent.add(drawing, "drawing");
         info = new InfoPanel(sender);
         info.setOwnedAction(ownedWindow::toggle);
+        stealPicker = new StealPicker(sender);
+        duelWindow = new DuelWindow(sender);
+        info.setStealAction(this::openStealPicker);
         floatingChat = new FloatingChat(sender);
         chat = floatingChat.chat();
 
@@ -103,11 +112,13 @@ public final class GamePanel extends JPanel {
 
         // 아래층에 게임 화면, 위층에 떠 있는 채팅창
         JLayeredPane layers = new JLayeredPane();
-        layers.setLayout(new FloatLayout(board, floatingChat, ownedWindow, info, scroll));
+        layers.setLayout(new FloatLayout(board, floatingChat, ownedWindow, info, scroll, stealPicker, duelWindow));
         layers.add(board, JLayeredPane.DEFAULT_LAYER);
         layers.add(floatingChat, JLayeredPane.PALETTE_LAYER);
         layers.add(ownedWindow, JLayeredPane.MODAL_LAYER);
         layers.add(scroll, JLayeredPane.POPUP_LAYER);
+        layers.add(stealPicker, JLayeredPane.POPUP_LAYER);
+        layers.add(duelWindow, JLayeredPane.DRAG_LAYER);
         add(layers, BorderLayout.CENTER);
     }
 
@@ -118,10 +129,14 @@ public final class GamePanel extends JPanel {
         private final OwnedArtworksWindow ownedWindow;
         private final InfoPanel info;
         private final CertificateScroll scroll;
+        private final StealPicker stealPicker;
+        private final DuelWindow duelWindow;
         private boolean placed;
 
         FloatLayout(JPanel board, FloatingChat chat, OwnedArtworksWindow ownedWindow, InfoPanel info,
-                CertificateScroll scroll) {
+                CertificateScroll scroll, StealPicker stealPicker, DuelWindow duelWindow) {
+            this.stealPicker = stealPicker;
+            this.duelWindow = duelWindow;
             this.board = board;
             this.chat = chat;
             this.ownedWindow = ownedWindow;
@@ -154,6 +169,14 @@ public final class GamePanel extends JPanel {
             int sw = Math.min(s.width, w - 20);
             int stageCenter = (w - info.getPreferredSize().width - 24) / 2;
             scroll.setBounds(Math.max(10, stageCenter - sw / 2), 120, sw, Math.min(s.height, h - 140));
+            // 뺏기 대상 고르기는 아이템 함 왼쪽, 결투 창은 경매장 가운데
+            Dimension p = StealPicker.SIZE;
+            stealPicker.setBounds(Math.max(10, ox), Math.max(10, h - 58 - p.height), Math.min(p.width, w - 20),
+                    Math.min(p.height, h - 20));
+            Dimension d = DuelWindow.SIZE;
+            int dw = Math.min(d.width, w - 20);
+            duelWindow.setBounds(Math.max(10, stageCenter - dw / 2), Math.max(10, (h - d.height) / 2 - 40), dw,
+                    Math.min(d.height, h - 20));
         }
 
         @Override
@@ -284,6 +307,12 @@ public final class GamePanel extends JPanel {
         ownedWindow.setVisible(false);
         scroll.close();
         currentTitle = "";
+        owners.clear();
+        playing.clear();
+        playing.addAll(players);
+        stealPicker.setVisible(false);
+        duelWindow.reset();
+        duelWindow.setMyName(myName);
         chat.setMyName(myName);
         lastPhase = null;
         info.clear();
@@ -337,7 +366,9 @@ public final class GamePanel extends JPanel {
                         lastPhase = phase;
                     }
                 }
-                case Protocol.ITEMS -> info.updateItems(msg.intArg(0), msg.intArg(1));
+                case Protocol.ITEMS -> info.updateItems(msg.intArg(0), msg.intArg(1), msg.intArg(2));
+                case Protocol.DUEL_START -> onDuelStart(msg);
+                case Protocol.DUEL_RESULT -> onDuelResult(msg);
                 case Protocol.ITEM_RESULT -> {
                     info.showItemResult(msg.arg(0), msg.arg(1));
                     if (liarauction.common.Item.CERTIFICATE.name().equals(msg.arg(0))) {
@@ -368,6 +399,9 @@ public final class GamePanel extends JPanel {
                 case Protocol.ROUND_END -> {
                     auction.showRoundEnd(msg.arg(0), msg.intArg(1));
                     sales.put(currentRound, new ResultBoard.Sale(msg.arg(0), msg.intArg(1)));
+                    if (!Protocol.NONE.equals(msg.arg(0))) {
+                        owners.put(currentRound, msg.arg(0));
+                    }
                     if (msg.arg(0).equals(myName)) {
                         String[] art = roundArtworks.getOrDefault(currentRound, new String[] {"?", "?"});
                         addOwned(new OwnedArtworksWindow.Owned(currentRound, art[0], art[1], msg.intArg(1),
@@ -380,6 +414,7 @@ public final class GamePanel extends JPanel {
                     status.removePlayer(msg.arg(0));
                     drawing.removeCandidate(msg.arg(0));
                     players.removePlayer(msg.arg(0));
+                    playing.remove(msg.arg(0));
                     chat.addSystem(msg.arg(0) + " 님이 나갔습니다. 남은 사람끼리 계속합니다");
                 }
                 case Protocol.RESULT_PLAYER -> resultPlayers.add(ResultBoard.PlayerRow.from(msg));
@@ -388,6 +423,9 @@ public final class GamePanel extends JPanel {
                     status.stop();
                     status.setPhase(Phase.GAME_OVER, 0);
                     auction.setAuctionPhase(Phase.GAME_OVER, 0);
+                    info.setPhase(Phase.GAME_OVER);
+                    info.setDueling(false);
+                    stealPicker.setVisible(false);
                     String winner = ResultBoard.winnerText(resultPlayers);
                     chat.addSystem("게임 종료, " + winner
                             + ". 결과를 보고 채팅할 수 있습니다. 다시 하려면 '대기실로'를 누르세요");
@@ -409,6 +447,78 @@ public final class GamePanel extends JPanel {
         } catch (IllegalArgumentException e) {
             System.err.println("[클라이언트] 메시지 처리 실패: " + msg + " (" + e.getMessage() + ")");
         }
+    }
+
+    /** 뺏기: 다른 사람이 가진 작품 목록을 보여 준다 */
+    private void openStealPicker() {
+        List<StealPicker.Target> targets = new ArrayList<>();
+        for (Map.Entry<Integer, String> e : new java.util.TreeMap<>(owners).entrySet()) {
+            String owner = e.getValue();
+            if (owner.equals(myName) || !playing.contains(owner)) {
+                continue;
+            }
+            String[] art = roundArtworks.getOrDefault(e.getKey(), new String[] {"?", "?"});
+            ResultBoard.Sale sale = sales.get(e.getKey());
+            targets.add(new StealPicker.Target(owner, e.getKey(), art[0], art[1], sale == null ? 0 : sale.price()));
+        }
+        stealPicker.open(targets);
+    }
+
+    private void onDuelStart(Message msg) {
+        String attacker = msg.arg(2);
+        String defender = msg.arg(3);
+        boolean firstQuestion = !msg.arg(6).startsWith("비겼습니다");
+        if (firstQuestion) {
+            chat.addSystem("결투! " + attacker + "님이 " + defender + "님의 「" + msg.arg(5) + "」을(를) 걸고 도전합니다");
+        }
+        if (myName.equals(attacker) || myName.equals(defender)) {
+            info.setDueling(true);
+            stealPicker.setVisible(false);
+        }
+        duelWindow.start(msg);
+    }
+
+    private void onDuelResult(Message msg) {
+        String winner = msg.arg(1);
+        String attacker = msg.arg(2);
+        String defender = msg.arg(3);
+        int round = msg.intArg(4);
+        chat.addSystem("[결투] " + msg.arg(5));
+        duelWindow.finish(msg);
+        if (myName.equals(attacker) || myName.equals(defender)) {
+            info.setDueling(false);
+        }
+        if (!winner.equals(attacker)) {
+            return;
+        }
+        // 작품이 공격한 사람에게 넘어감
+        owners.put(round, attacker);
+        players.artworkMoved(defender, attacker);
+        if (myName.equals(defender)) {
+            owned.removeIf(o -> o.round() == round);
+            ownedWindow.setOwned(owned);
+            info.setOwnedCount(owned.size());
+        } else if (myName.equals(attacker)) {
+            String[] art = roundArtworks.getOrDefault(round, new String[] {"?", "?"});
+            ResultBoard.Sale sale = sales.get(round);
+            addOwned(new OwnedArtworksWindow.Owned(round, art[0], art[1], sale == null ? 0 : sale.price(),
+                    roundDrawings.get(round), true));
+        }
+    }
+
+    /** 뺏기 대상 고르기 (테스트용) */
+    StealPicker stealPicker() {
+        return stealPicker;
+    }
+
+    /** 결투 창 (테스트용) */
+    DuelWindow duelWindow() {
+        return duelWindow;
+    }
+
+    /** 참가자 자리 (테스트용) */
+    PlayerGallery gallery() {
+        return players;
     }
 
     private void addOwned(OwnedArtworksWindow.Owned artwork) {

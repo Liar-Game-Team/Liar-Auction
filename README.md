@@ -70,6 +70,8 @@
 | `REQ_CHAT` | `message` | 채팅 (방 목록 화면이면 방 목록 채팅, 방 안이면 그 방 채팅) |
 | `REQ_BID` | `increment` | 입찰 요청, 현재가에 더할 금액 (`10` / `50` / `100`) |
 | `REQ_USE_ITEM` | `item` | 공개 단계 아이템 사용 (`CERTIFICATE` / `JAMMER`) |
+| `REQ_STEAL` | `target\|round` | 뺏기 아이템 (1인당 1번, 게임 중 아무 때나): `target`이 가진 `round` 라운드 작품을 걸고 결투 신청 |
+| `REQ_DUEL_ANSWER` | `duelId\|choice` | 결투 미니게임에서 보기 고르기 (0부터, 결투하는 두 사람만, 한 문제에 한 번) |
 | `REQ_ROOM_LIST` | - | 방 목록 다시 받기 (바뀔 때마다 자동으로도 옴) |
 | `REQ_CREATE_ROOM` | `name\|maxPlayers\|password` | 방 만들기 (최대 인원 2~6명, 비밀번호가 빈 문자열이면 공개방), 만든 사람이 방장 |
 | `REQ_JOIN_ROOM` | `roomId\|password` | 방 들어가기 (공개방이면 빈 비밀번호) |
@@ -95,7 +97,9 @@
 | `BROADCAST_CHAT` | `sender\|message` | 전체 채팅 브로드캐스트 |
 | `START_ROUND` | `roundNum\|title\|artist\|startPrice` | 라운드 시작 및 작품 정보 공개 |
 | `PHASE` | `phaseName\|seconds` | 라운드 단계 전환 및 남은 시간 (서버 타이머 기준, `phaseName`은 `Phase` 이름) |
-| `ITEMS` | `certificates\|jammers` | 아이템 보유 수 (플레이어별 개별 전송) |
+| `ITEMS` | `certificates\|jammers\|steals` | 아이템 보유 수 (플레이어별 개별 전송) |
+| `DUEL_START` | `duelId\|game\|attacker\|defender\|round\|title\|question\|choices\|seconds` | 결투 문제 (모두에게, 결투하는 두 사람만 고름). `game`은 `RPS`(가위바위보)·`MATH`(암산)·`QUIZ`(넌센스 퀴즈), `choices`는 쉼표로 이은 보기. 가위바위보가 비기면 같은 `duelId`로 다시 (3번 비기면 지키는 사람 승) |
+| `DUEL_RESULT` | `duelId\|winner\|attacker\|defender\|round\|text` | 결투 결과 (모두에게). `winner`가 `attacker`면 그 작품이 넘어감, 시간 초과·둘 다 틀림은 지키는 사람 승, 취소면 `winner`=`NONE` |
 | `ITEM_RESULT` | `item\|infoText` | 아이템 사용 결과 (사용자에게만 전송) |
 | `MISSION` | `text` | 히든 미션 (브레이크타임에 1인당 1개, 본인에게만) |
 | `DRAWING_VOTE_START` | `count` | 작품 투표 시작과 후보 수 (동점 재투표 시 다시 전송) |

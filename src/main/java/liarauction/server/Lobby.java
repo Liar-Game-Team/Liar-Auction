@@ -73,7 +73,7 @@ public final class Lobby {
                 case Protocol.REQ_JOIN_ROOM -> joinRoom(from, msg.intArg(0), msg.arg(1));
                 case Protocol.REQ_QUICK_JOIN -> quickJoin(from);
                 case Protocol.REQ_LEAVE_ROOM, Protocol.REQ_READY, Protocol.REQ_START, Protocol.REQ_RETURN_ROOM,
-                        Protocol.REQ_CHARACTER,
+                        Protocol.REQ_CHARACTER, Protocol.REQ_STEAL, Protocol.REQ_DUEL_ANSWER,
                         Protocol.REQ_BID, Protocol.REQ_USE_ITEM ->
                         from.send(Message.of(Protocol.ERROR, "방에 들어가야 할 수 있습니다"));
                 default -> from.send(Message.of(Protocol.ERROR, "클라이언트가 보낼 수 없는 메시지: " + msg.command()));
