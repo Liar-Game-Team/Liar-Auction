@@ -6,11 +6,12 @@ import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.LayoutManager;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
-import javax.swing.SwingUtilities;
 import liarauction.common.GameConfig;
 import liarauction.common.Message;
 import liarauction.common.Phase;
@@ -43,11 +44,20 @@ public final class GamePanel extends JPanel {
     private final HostPanel host = new HostPanel();
     private final PlayerGallery players = new PlayerGallery();
     private final HostScript script = new HostScript();
-    /** 게임 결과 줄 (GAME_OVER가 오면 결과 창으로) */
-    private final List<ResultDialog.PlayerRow> resultPlayers = new ArrayList<>();
-    private final List<ResultDialog.ArtworkRow> resultArtworks = new ArrayList<>();
+    /** 게임 결과 줄 (GAME_OVER가 오면 결과 화면으로) */
+    private final List<ResultBoard.PlayerRow> resultPlayers = new ArrayList<>();
+    private final List<ResultBoard.ArtworkRow> resultArtworks = new ArrayList<>();
+    /** 라운드 → 낙찰 결과 (결과 화면에 낙찰가를 보여 주려고 모아 둠, #79) */
+    private final Map<Integer, ResultBoard.Sale> sales = new HashMap<>();
+    /** 라운드 → 플레이어가 그린 작품 그림 */
+    private final Map<Integer, PixelDrawing> roundDrawings = new HashMap<>();
+    /** 지난 게임 결과 화면, 게임 중이면 null */
+    private ResultBoard resultBoard;
+    private boolean showingResult;
     private String myName = "";
     private int currentRound;
+    /** 게임이 끝난 뒤 보이는 막대: 결과 다시 보기, 대기실로, 방 나가기 (#78) */
+    private final EndBar endBar;
 
     public GamePanel(Consumer<Message> sender) {
         super(new BorderLayout());
@@ -60,9 +70,13 @@ public final class GamePanel extends JPanel {
         floatingChat = new FloatingChat(sender);
         chat = floatingChat.chat();
 
+        endBar = new EndBar(sender, this::toggleResult);
         JPanel board = Theme.clear(new JPanel(new BorderLayout(10, 10)));
         board.setBorder(javax.swing.BorderFactory.createEmptyBorder(64, 14, 58, 14));
-        board.add(status, BorderLayout.NORTH);
+        JPanel north = Theme.clear(new JPanel(new BorderLayout(0, 6)));
+        north.add(status, BorderLayout.NORTH);
+        north.add(endBar, BorderLayout.SOUTH);
+        board.add(north, BorderLayout.NORTH);
         // 가운데: 위에는 진행자, 아래에는 경매 작품 카드
         JPanel stage = Theme.clear(new JPanel(new BorderLayout(0, 8)));
         stage.add(host, BorderLayout.NORTH);
@@ -136,6 +150,14 @@ public final class GamePanel extends JPanel {
         this.players.startGame(myName, players);
         resultPlayers.clear();
         resultArtworks.clear();
+        sales.clear();
+        roundDrawings.clear();
+        if (resultBoard != null) {
+            stageContent.remove(resultBoard);
+            resultBoard = null;
+        }
+        showingResult = false;
+        endBar.setVisible(false);
         auction.clear();
         floatingChat.reset();
         chat.setMyName(myName);
@@ -205,12 +227,15 @@ public final class GamePanel extends JPanel {
                     if (msg.intArg(0) != currentRound) {
                         throw new IllegalArgumentException("그림 라운드가 일치하지 않습니다");
                     }
-                    auction.showDrawing(new PixelDrawing(msg.arg(1)));
+                    PixelDrawing picture = new PixelDrawing(msg.arg(1));
+                    roundDrawings.put(currentRound, picture);
+                    auction.showDrawing(picture);
                 }
                 case Protocol.UPDATE_BID -> auction.updateBid(msg.arg(0), msg.intArg(1));
                 case Protocol.BID_REJECT -> auction.showNotice("입찰 거부: " + msg.arg(0));
                 case Protocol.ROUND_END -> {
                     auction.showRoundEnd(msg.arg(0), msg.intArg(1));
+                    sales.put(currentRound, new ResultBoard.Sale(msg.arg(0), msg.intArg(1)));
                     players.roundEnded(currentRound, msg.arg(0));
                 }
                 case Protocol.UPDATE_CASH -> status.setCash(msg.arg(0), msg.intArg(1));
@@ -220,13 +245,26 @@ public final class GamePanel extends JPanel {
                     players.removePlayer(msg.arg(0));
                     chat.addSystem(msg.arg(0) + " 님이 나갔습니다. 남은 사람끼리 계속합니다");
                 }
-                case Protocol.RESULT_PLAYER -> resultPlayers.add(ResultDialog.PlayerRow.from(msg));
-                case Protocol.RESULT_ARTWORK -> resultArtworks.add(ResultDialog.ArtworkRow.from(msg));
+                case Protocol.RESULT_PLAYER -> resultPlayers.add(ResultBoard.PlayerRow.from(msg));
+                case Protocol.RESULT_ARTWORK -> resultArtworks.add(ResultBoard.ArtworkRow.from(msg));
                 case Protocol.GAME_OVER -> {
                     status.stop();
-                    chat.addSystem("게임 종료, " + ResultDialog.winnerText(resultPlayers));
+                    status.setPhase(Phase.GAME_OVER, 0);
+                    auction.setAuctionPhase(Phase.GAME_OVER, 0);
+                    String winner = ResultBoard.winnerText(resultPlayers);
+                    chat.addSystem("게임 종료, " + winner
+                            + ". 결과를 보고 채팅할 수 있습니다. 다시 하려면 '대기실로'를 누르세요");
                     info.addLine(msg.arg(1));
-                    showResult();
+                    if (resultBoard != null) {
+                        stageContent.remove(resultBoard);
+                    }
+                    resultBoard = new ResultBoard(myName, List.copyOf(resultPlayers), List.copyOf(resultArtworks),
+                            Map.copyOf(sales), Map.copyOf(roundDrawings));
+                    stageContent.add(resultBoard, "result");
+                    resultPlayers.clear();
+                    resultArtworks.clear();
+                    endBar.show(winner);
+                    showResult(true);
                 }
                 case Protocol.ERROR -> chat.addSystem("오류: " + msg.arg(0));
                 default -> System.err.println("[클라이언트] 처리하지 않은 메시지: " + msg);
@@ -236,12 +274,68 @@ public final class GamePanel extends JPanel {
         }
     }
 
-    /** 결과 창 (모달 아님). 방 화면으로 돌아가도 그대로 볼 수 있다 */
-    private void showResult() {
-        ResultDialog dialog = new ResultDialog(SwingUtilities.getWindowAncestor(this), myName,
-                List.copyOf(resultPlayers), List.copyOf(resultArtworks));
-        resultPlayers.clear();
-        resultArtworks.clear();
-        dialog.setVisible(true);
+    /** 결과 화면과 경매장(마지막 작품) 화면을 오간다 */
+    private void toggleResult() {
+        showResult(!showingResult);
+    }
+
+    private void showResult(boolean show) {
+        if (resultBoard == null) {
+            return;
+        }
+        showingResult = show;
+        stageCards.show(stageContent, show ? "result" : "auction");
+        endBar.resultButton.setText(show ? "경매장 보기" : "결과 보기");
+    }
+
+    /** 지난 게임 결과 화면 (테스트용), 없으면 null */
+    ResultBoard resultBoard() {
+        return showingResult ? resultBoard : null;
+    }
+
+    /** 게임 종료 막대 (테스트용) */
+    EndBar endBar() {
+        return endBar;
+    }
+
+    /**
+     * 게임이 끝난 뒤 위쪽에 나오는 막대 (#78). 결과를 보고 채팅하다가 원할 때 대기실로 가거나 방을 나간다.
+     */
+    static final class EndBar extends JPanel {
+        private final javax.swing.JLabel label = new javax.swing.JLabel(" ");
+        final javax.swing.JButton resultButton = new javax.swing.JButton("경매장 보기");
+        final javax.swing.JButton returnButton = new javax.swing.JButton("대기실로");
+        final javax.swing.JButton leaveButton = new javax.swing.JButton("방 나가기");
+
+        EndBar(Consumer<Message> sender, Runnable showResult) {
+            super(new BorderLayout(12, 0));
+            Theme.card(this, null);
+            label.setFont(Theme.TITLE.deriveFont(20f));
+            label.setForeground(Theme.GOLD_LIGHT);
+            resultButton.addActionListener(e -> showResult.run());
+            returnButton.addActionListener(e -> {
+                returnButton.setEnabled(false);
+                sender.accept(Message.of(Protocol.REQ_RETURN_ROOM));
+            });
+            leaveButton.addActionListener(e -> {
+                leaveButton.setEnabled(false);
+                sender.accept(Message.of(Protocol.REQ_LEAVE_ROOM));
+            });
+            JPanel buttons = Theme.clear(new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0)));
+            buttons.add(resultButton);
+            buttons.add(returnButton);
+            buttons.add(leaveButton);
+            add(label, BorderLayout.CENTER);
+            add(buttons, BorderLayout.EAST);
+            setVisible(false);
+        }
+
+        void show(String winnerText) {
+            label.setText("게임 종료 · " + winnerText);
+            returnButton.setEnabled(true);
+            leaveButton.setEnabled(true);
+            setVisible(true);
+            revalidate();
+        }
     }
 }

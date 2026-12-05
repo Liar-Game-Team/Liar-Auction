@@ -1,0 +1,82 @@
+package liarauction.client.ui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.SwingUtilities;
+import liarauction.common.Message;
+import liarauction.common.Protocol;
+import org.junit.jupiter.api.Test;
+
+class GamePanelTest {
+
+    @Test
+    void staysInTheHallAfterGameOverUntilReturnOrLeave() throws Exception {
+        List<Message> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            GamePanel game = new GamePanel(sent::add);
+            game.startGame("권이건", List.of("권이건", "주성진"), 1000, 8);
+            assertFalse(game.endBar().isVisible(), "게임 중에는 종료 막대가 없음");
+
+            game.handle(Message.of(Protocol.RESULT_PLAYER, 1, "권이건", 900, 300, 1, 0, 1200, "", false));
+            game.handle(Message.of(Protocol.RESULT_PLAYER, 2, "주성진", 1000, 0, 0, 0, 1000, "", false));
+            game.handle(Message.of(Protocol.GAME_OVER, "권이건", "순위"));
+            assertTrue(game.endBar().isVisible(), "끝나면 종료 막대");
+
+            // 끝난 뒤에도 채팅은 그대로
+            game.handle(Message.of(Protocol.BROADCAST_CHAT, "주성진", "한 판 더?"));
+            assertEquals("주성진: 한 판 더?", game.floatingChat().chat().lastLine());
+
+            game.endBar().returnButton.doClick();
+            assertEquals(Message.of(Protocol.REQ_RETURN_ROOM), sent.get(sent.size() - 1));
+            assertFalse(game.endBar().returnButton.isEnabled(), "두 번 보내지 않게");
+            game.endBar().leaveButton.doClick();
+            assertEquals(Message.of(Protocol.REQ_LEAVE_ROOM), sent.get(sent.size() - 1));
+
+            game.startGame("권이건", List.of("권이건", "주성진"), 1000, 8);
+            assertFalse(game.endBar().isVisible(), "새 게임이면 다시 숨김");
+        });
+    }
+
+    @Test
+    void resultBoardShowsEachArtworkWithPriceAndRealValue() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            GamePanel game = new GamePanel(m -> { });
+            game.startGame("권이건", List.of("권이건", "주성진"), 1000, 8);
+            game.handle(Message.of(Protocol.START_ROUND, 1, "달빛 아래 항구", "서하린", 100));
+            game.handle(Message.of(Protocol.ROUND_END, "권이건", 250));
+            game.handle(Message.of(Protocol.START_ROUND, 2, "플레이어의 그림", "주성진", 100));
+            game.handle(Message.of(Protocol.ROUND_DRAWING, 2, "1".repeat(256)));
+            game.handle(Message.of(Protocol.ROUND_END, Protocol.NONE, 0));
+            game.handle(Message.of(Protocol.RESULT_PLAYER, 1, "권이건", 750, 461, 1, 0, 1211, "", false));
+            game.handle(Message.of(Protocol.RESULT_PLAYER, 2, "주성진", 1000, 0, 0, 0, 1000, "", false));
+            game.handle(Message.of(Protocol.RESULT_ARTWORK, 1, "달빛 아래 항구", "서하린", "명작", 461, "권이건"));
+            game.handle(Message.of(Protocol.RESULT_ARTWORK, 2, "플레이어의 그림", "주성진", "보통", 180, "유찰"));
+            game.handle(Message.of(Protocol.GAME_OVER, "권이건", "순위"));
+
+            ResultBoard board = game.resultBoard();
+            assertEquals("우승: 권이건", board.winner());
+            assertEquals(2, board.artworkCount());
+            List<String> sold = board.artworkCard(0).lines;
+            assertTrue(sold.contains("낙찰 권이건 (나) · 250만원"), sold.toString());
+            assertTrue(sold.contains("실제 가치 461만원"));
+            assertTrue(sold.contains("+211만원 이득"));
+            assertTrue(board.artworkCard(1).lines.contains("유찰"));
+
+            game.endBar().resultButton.doClick();
+            assertEquals(null, game.resultBoard(), "경매장 보기");
+            game.endBar().resultButton.doClick();
+            assertEquals(board, game.resultBoard(), "다시 결과 보기");
+        });
+    }
+
+    @Test
+    void profitText() {
+        assertEquals("+211만원 이득", ResultBoard.profitText(461, 250));
+        assertEquals("-90만원 손해", ResultBoard.profitText(0, 90));
+        assertEquals("본전", ResultBoard.profitText(100, 100));
+    }
+}
