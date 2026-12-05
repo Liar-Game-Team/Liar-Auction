@@ -30,6 +30,10 @@ public final class InfoPanel extends JPanel {
             JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
     private final JButton certificateButton = new JButton();
     private final JButton jammerButton = new JButton();
+    private final JLabel certificateCount = new JLabel();
+    private final JLabel jammerCount = new JLabel();
+    /** 아이템 줄 (아이템이 늘면 여기에 줄을 더한다) */
+    private final JPanel itemRows;
     /** 보유 작품 창 열기 (#77) */
     private final JButton ownedButton = new JButton("보유 작품 (0)");
     private Runnable ownedAction = () -> { };
@@ -62,18 +66,20 @@ public final class InfoPanel extends JPanel {
         missionBox.setVisible(false);
         add(missionBox, BorderLayout.NORTH);
 
+        // 아이템 함 (#13): 아이템마다 그림, 이름, 남은 개수, 사용 버튼
         JPanel itemPanel = Theme.clear(new JPanel(new BorderLayout(2, 4)));
-        itemPanel.setBorder(Theme.goldBorder("아이템 (작품 공개 때만)"));
+        itemPanel.setBorder(Theme.goldBorder("아이템 함"));
         inventoryLabel.setForeground(Theme.TEXT_DIM);
-        itemPanel.add(inventoryLabel, BorderLayout.NORTH);
-        JPanel buttons = Theme.clear(new JPanel(new GridLayout(1, 2, 6, 0)));
+        inventoryLabel.setFont(Theme.SMALL);
+        itemPanel.add(inventoryLabel, BorderLayout.SOUTH);
+        itemRows = Theme.clear(new JPanel(new GridLayout(0, 1, 0, 4)));
         certificateButton.addActionListener(
                 e -> sender.accept(Message.of(Protocol.REQ_USE_ITEM, Item.CERTIFICATE.name())));
         jammerButton.addActionListener(
                 e -> sender.accept(Message.of(Protocol.REQ_USE_ITEM, Item.JAMMER.name())));
-        buttons.add(certificateButton);
-        buttons.add(jammerButton);
-        itemPanel.add(buttons, BorderLayout.CENTER);
+        itemRows.add(itemRow(ItemIcons.CERTIFICATE, "감정서", "이번 작품 진위·가치", certificateCount, certificateButton));
+        itemRows.add(itemRow(ItemIcons.JAMMER, "교란", "다음 라운드 거짓 소문", jammerCount, jammerButton));
+        itemPanel.add(itemRows, BorderLayout.CENTER);
         ownedButton.addActionListener(e -> ownedAction.run());
         JPanel south = Theme.clear(new JPanel(new BorderLayout(0, 6)));
         south.add(itemPanel, BorderLayout.CENTER);
@@ -162,13 +168,51 @@ public final class InfoPanel extends JPanel {
     }
 
     private void updateInventory() {
-        inventoryLabel.setText("감정서 " + certificates + " · 교란 " + jammers);
         boolean revealPhase = phase == Phase.REVEAL;
-        certificateButton.setText("감정서 (" + certificates + ")");
+        inventoryLabel.setText(revealPhase ? "지금 쓸 수 있습니다 (작품 공개 중)" : "작품이 공개될 때 쓸 수 있습니다");
+        setCount(certificateCount, certificates);
+        certificateButton.setText("사용");
         certificateButton.setEnabled(revealPhase && certificates > 0);
-        jammerButton.setText("교란 (" + jammers + ")");
+        setCount(jammerCount, jammers);
+        jammerButton.setText("사용");
         jammerButton.setEnabled(
                 revealPhase && jammers > 0 && round > 0 && round < totalRounds);
+        jammerButton.setToolTipText(round >= totalRounds ? "마지막 라운드에는 쓸 수 없습니다" : "다음 라운드 거짓 소문");
+    }
+
+    private static void setCount(JLabel label, int count) {
+        label.setText("×" + count);
+        label.setForeground(count > 0 ? Theme.GOLD_LIGHT : Theme.TEXT_DIM);
+    }
+
+    /** 아이템 한 줄: [그림] 이름 / 설명   ×개수 [사용] */
+    static JPanel itemRow(javax.swing.Icon icon, String name, String description, JLabel count, JButton use) {
+        JPanel row = Theme.clear(new JPanel(new BorderLayout(6, 0)));
+        JLabel title = new JLabel(name, icon, JLabel.LEFT);
+        title.setToolTipText(description);
+        use.setToolTipText(description);
+        title.setFont(Theme.BOLD.deriveFont(13f));
+        title.setForeground(Theme.TEXT);
+        title.setIconTextGap(6);
+        count.setFont(Theme.BOLD);
+        use.setFont(Theme.SMALL);
+        use.setMargin(new java.awt.Insets(2, 8, 2, 8));
+        JPanel right = Theme.clear(new JPanel(new BorderLayout(6, 0)));
+        right.add(count, BorderLayout.WEST);
+        right.add(use, BorderLayout.EAST);
+        row.add(title, BorderLayout.CENTER);
+        row.add(right, BorderLayout.EAST);
+        return row;
+    }
+
+    /** 감정서 사용 버튼 (테스트용) */
+    JButton certificateButton() {
+        return certificateButton;
+    }
+
+    /** 교란 사용 버튼 (테스트용) */
+    JButton jammerButton() {
+        return jammerButton;
     }
 
     private void append(String line) {

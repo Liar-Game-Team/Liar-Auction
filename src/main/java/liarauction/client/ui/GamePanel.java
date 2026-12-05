@@ -58,6 +58,9 @@ public final class GamePanel extends JPanel {
     /** 내가 가진 작품 (#77) */
     private final List<OwnedArtworksWindow.Owned> owned = new ArrayList<>();
     private final OwnedArtworksWindow ownedWindow = new OwnedArtworksWindow();
+    /** 감정서 두루마리 (#13) */
+    private final CertificateScroll scroll = new CertificateScroll();
+    private String currentTitle = "";
     private boolean showingResult;
     private String myName = "";
     private int currentRound;
@@ -100,10 +103,11 @@ public final class GamePanel extends JPanel {
 
         // 아래층에 게임 화면, 위층에 떠 있는 채팅창
         JLayeredPane layers = new JLayeredPane();
-        layers.setLayout(new FloatLayout(board, floatingChat, ownedWindow, info));
+        layers.setLayout(new FloatLayout(board, floatingChat, ownedWindow, info, scroll));
         layers.add(board, JLayeredPane.DEFAULT_LAYER);
         layers.add(floatingChat, JLayeredPane.PALETTE_LAYER);
         layers.add(ownedWindow, JLayeredPane.MODAL_LAYER);
+        layers.add(scroll, JLayeredPane.POPUP_LAYER);
         add(layers, BorderLayout.CENTER);
     }
 
@@ -113,13 +117,16 @@ public final class GamePanel extends JPanel {
         private final FloatingChat chat;
         private final OwnedArtworksWindow ownedWindow;
         private final InfoPanel info;
+        private final CertificateScroll scroll;
         private boolean placed;
 
-        FloatLayout(JPanel board, FloatingChat chat, OwnedArtworksWindow ownedWindow, InfoPanel info) {
+        FloatLayout(JPanel board, FloatingChat chat, OwnedArtworksWindow ownedWindow, InfoPanel info,
+                CertificateScroll scroll) {
             this.board = board;
             this.chat = chat;
             this.ownedWindow = ownedWindow;
             this.info = info;
+            this.scroll = scroll;
         }
 
         @Override
@@ -142,6 +149,11 @@ public final class GamePanel extends JPanel {
             int ox = w - 14 - info.getPreferredSize().width - 10 - ow;
             int oy = h - 58 - oh;
             ownedWindow.setBounds(Math.max(10, ox), Math.max(10, oy), ow, oh);
+            // 두루마리는 경매장 가운데 위쪽 (작품 앞)
+            Dimension s = CertificateScroll.SIZE;
+            int sw = Math.min(s.width, w - 20);
+            int stageCenter = (w - info.getPreferredSize().width - 24) / 2;
+            scroll.setBounds(Math.max(10, stageCenter - sw / 2), 120, sw, Math.min(s.height, h - 140));
         }
 
         @Override
@@ -270,6 +282,8 @@ public final class GamePanel extends JPanel {
         owned.clear();
         ownedWindow.setOwned(owned);
         ownedWindow.setVisible(false);
+        scroll.close();
+        currentTitle = "";
         chat.setMyName(myName);
         lastPhase = null;
         info.clear();
@@ -298,6 +312,8 @@ public final class GamePanel extends JPanel {
                     info.setRound(currentRound);
                     auction.showArtwork(msg.arg(1), msg.arg(2), msg.intArg(3));
                     roundArtworks.put(currentRound, new String[] {msg.arg(1), msg.arg(2)});
+                    currentTitle = msg.arg(1);
+                    scroll.close();
                     info.addLine("--- 라운드 " + msg.arg(0) + " ---");
                 }
                 case Protocol.PHASE -> {
@@ -322,7 +338,12 @@ public final class GamePanel extends JPanel {
                     }
                 }
                 case Protocol.ITEMS -> info.updateItems(msg.intArg(0), msg.intArg(1));
-                case Protocol.ITEM_RESULT -> info.showItemResult(msg.arg(0), msg.arg(1));
+                case Protocol.ITEM_RESULT -> {
+                    info.showItemResult(msg.arg(0), msg.arg(1));
+                    if (liarauction.common.Item.CERTIFICATE.name().equals(msg.arg(0))) {
+                        scroll.unroll(currentTitle, msg.arg(1));
+                    }
+                }
                 case Protocol.RUMOR -> info.showRumor(msg.arg(0));
                 case Protocol.MISSION -> {
                     info.showMission(msg.arg(0));
@@ -394,6 +415,11 @@ public final class GamePanel extends JPanel {
         owned.add(artwork);
         ownedWindow.setOwned(owned);
         info.setOwnedCount(owned.size());
+    }
+
+    /** 감정서 두루마리 (테스트용) */
+    CertificateScroll certificateScroll() {
+        return scroll;
     }
 
     /** 정보 창 (테스트용) */
