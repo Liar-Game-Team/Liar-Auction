@@ -63,13 +63,17 @@ public final class GamePanel extends JPanel {
     private int currentRound;
     /** 게임이 끝난 뒤 보이는 막대: 결과 다시 보기, 대기실로, 방 나가기 (#78) */
     private final EndBar endBar;
+    /** 카펫 줄: 경매사 + 참가자 자리 (결과를 볼 때는 숨겨서 결과를 넓게) */
+    private final JPanel carpet;
 
     public GamePanel(Consumer<Message> sender) {
         super(new BorderLayout());
-        Theme.clear(this);
+        // 배경을 직접 그린다: 경매사가 카펫 위에 서도록 벽과 카펫의 경계를 경매사 연단 높이에 맞춤 (#76)
+        setOpaque(true);
+        setBackground(Theme.WALL);
         auction = new AuctionPanel(sender);
         drawing = new DrawingPanel(sender);
-        stageContent.add(auction, "auction");
+        stageContent.add(centered(auction), "auction");
         stageContent.add(drawing, "drawing");
         info = new InfoPanel(sender);
         info.setOwnedAction(ownedWindow::toggle);
@@ -83,11 +87,14 @@ public final class GamePanel extends JPanel {
         north.add(status, BorderLayout.NORTH);
         north.add(endBar, BorderLayout.SOUTH);
         board.add(north, BorderLayout.NORTH);
-        // 가운데: 위에는 진행자, 아래에는 경매 작품 카드
-        JPanel stage = Theme.clear(new JPanel(new BorderLayout(0, 8)));
-        stage.add(host, BorderLayout.NORTH);
+        // 경매장 (#76): 벽에는 작품(쉬는 시간엔 그림판, 끝나면 결과), 카펫 가운데에는 연단의 경매사,
+        // 맨 앞줄에는 경매사와 작품을 바라보는 참가자 자리
+        carpet = Theme.clear(new JPanel(new BorderLayout(0, 2)));
+        carpet.add(host, BorderLayout.NORTH);
+        carpet.add(players, BorderLayout.CENTER);
+        JPanel stage = Theme.clear(new JPanel(new BorderLayout(0, 4)));
         stage.add(stageContent, BorderLayout.CENTER);
-        stage.add(players, BorderLayout.SOUTH);
+        stage.add(carpet, BorderLayout.SOUTH);
         board.add(stage, BorderLayout.CENTER);
         board.add(info, BorderLayout.EAST);
 
@@ -156,6 +163,80 @@ public final class GamePanel extends JPanel {
         }
     }
 
+    /**
+     * 작품 카드는 벽 가운데 액자처럼: 너비를 그림 비율(4:3) + 글자 칸만큼으로 줄여 가운데에 둔다 (#76).
+     * 넓은 창에서 액자가 옆으로만 길어져 그림이 작아 보이지 않게.
+     */
+    private static JPanel centered(JPanel auction) {
+        JPanel holder = Theme.clear(new JPanel(null));
+        holder.setLayout(new LayoutManager() {
+            @Override
+            public void layoutContainer(Container parent) {
+                int w = parent.getWidth();
+                int h = parent.getHeight();
+                int ideal = (int) ((h - 70) * 4 / 3.0) + AuctionPanel.DETAILS_WIDTH + 70;
+                int width = Math.max(Math.min(w, 560), Math.min(w, ideal));
+                auction.setBounds((w - width) / 2, 0, width, h);
+            }
+
+            @Override
+            public Dimension preferredLayoutSize(Container parent) {
+                return auction.getPreferredSize();
+            }
+
+            @Override
+            public Dimension minimumLayoutSize(Container parent) {
+                return auction.getMinimumSize();
+            }
+
+            @Override
+            public void addLayoutComponent(String name, java.awt.Component comp) {
+            }
+
+            @Override
+            public void removeLayoutComponent(java.awt.Component comp) {
+            }
+        });
+        holder.add(auction);
+        return holder;
+    }
+
+    private java.awt.image.BufferedImage hallCache;
+    private int hallFloorY = -1;
+
+    @Override
+    protected void paintComponent(java.awt.Graphics g) {
+        int w = getWidth();
+        int h = getHeight();
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        int floorY = floorY();
+        if (hallCache == null || hallCache.getWidth() != w || hallCache.getHeight() != h || hallFloorY != floorY) {
+            hallCache = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D g2 = hallCache.createGraphics();
+            HallBackground.paintHall(g2, w, h, floorY);
+            g2.dispose();
+            hallFloorY = floorY;
+        }
+        g.drawImage(hallCache, 0, 0, null);
+    }
+
+    /** 벽과 카펫의 경계: 경매사 연단의 윗부분 (아직 배치 전이면 화면의 60%) */
+    int floorY() {
+        if (host.getHeight() <= 0 || !carpet.isVisible()) {
+            return (int) (getHeight() * 0.80);
+        }
+        java.awt.Point at = javax.swing.SwingUtilities.convertPoint(host.getParent(), host.getLocation(), this);
+        return at.y + (int) (host.getHeight() * 0.72);
+    }
+
+    @Override
+    public void doLayout() {
+        super.doLayout();
+        repaint();
+    }
+
     /** 떠 있는 채팅창 (테스트·미리보기용) */
     FloatingChat floatingChat() {
         return floatingChat;
@@ -175,6 +256,7 @@ public final class GamePanel extends JPanel {
             resultBoard = null;
         }
         showingResult = false;
+        carpet.setVisible(true);
         endBar.setVisible(false);
         auction.clear();
         floatingChat.reset();
@@ -329,6 +411,9 @@ public final class GamePanel extends JPanel {
         }
         showingResult = show;
         stageCards.show(stageContent, show ? "result" : "auction");
+        carpet.setVisible(!show);
+        revalidate();
+        repaint();
         endBar.resultButton.setText(show ? "경매장 보기" : "결과 보기");
     }
 

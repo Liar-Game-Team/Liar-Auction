@@ -19,6 +19,9 @@ import liarauction.common.Protocol;
 /** Private rumors, consumable items, and final game details. */
 public final class InfoPanel extends JPanel {
 
+    /** 정보 창 너비 */
+    static final int WIDTH = 250;
+
     private final JTextArea infoArea = new JTextArea();
     private final JLabel inventoryLabel = new JLabel();
     /** 히든 미션 (나만 보임), 받기 전에는 숨김 */
@@ -39,7 +42,8 @@ public final class InfoPanel extends JPanel {
     public InfoPanel(Consumer<Message> sender) {
         super(new BorderLayout(4, 6));
         Theme.card(this, "소문 및 아이템 (나만 보임)");
-        setPreferredSize(new Dimension(300, 0));
+        // 경매장이 넓게 보이도록 좁게 (#76)
+        setPreferredSize(new Dimension(WIDTH, 0));
 
         Theme.log(infoArea);
         infoArea.setEditable(false);
@@ -54,7 +58,7 @@ public final class InfoPanel extends JPanel {
         missionArea.setWrapStyleWord(true);
         Theme.scroll(missionBox);
         missionBox.setBorder(Theme.goldBorder("히든 미션"));
-        missionBox.setPreferredSize(new Dimension(260, 96));
+        missionBox.setPreferredSize(new Dimension(WIDTH - 40, 96));
         missionBox.setVisible(false);
         add(missionBox, BorderLayout.NORTH);
 

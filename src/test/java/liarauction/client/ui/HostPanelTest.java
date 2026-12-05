@@ -52,4 +52,15 @@ class HostPanelTest {
             assertEquals("", host.visibleText());
         });
     }
+
+    @Test
+    void auctioneerStandsInTheMiddle() throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            HostPanel host = new HostPanel();
+            host.setSize(900, HostPanel.HEIGHT);
+            host.doLayout();
+            java.awt.Rectangle figure = host.figure().getBounds();
+            org.junit.jupiter.api.Assertions.assertEquals(450, figure.x + figure.width / 2, 1, "경매사는 가운데");
+        });
+    }
 }
