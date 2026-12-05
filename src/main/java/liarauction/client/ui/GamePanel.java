@@ -165,7 +165,12 @@ public final class GamePanel extends JPanel {
             Dimension owned = OwnedArtworksWindow.SIZE;
             int ow = Math.min(owned.width, w - 20);
             int oh = Math.min(owned.height, h - 20);
-            int ox = w - 14 - info.getPreferredSize().width - 10 - ow;
+            // 오른쪽 정보 창 바로 왼쪽 (정보 창 실제 위치 기준, 아직 배치 전이면 선호 너비로)
+            board.validate();
+            int infoX = info.getWidth() > 0
+                    ? javax.swing.SwingUtilities.convertPoint(info.getParent(), info.getLocation(), parent).x
+                    : w - 14 - info.getPreferredSize().width;
+            int ox = infoX - 10 - ow;
             int oy = h - 58 - oh;
             ownedWindow.setBounds(Math.max(10, ox), Math.max(10, oy), ow, oh);
             // 두루마리는 경매장 가운데 위쪽 (작품 앞)
