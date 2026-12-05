@@ -91,7 +91,7 @@ final class HallScene extends JPanel {
             int bx = fx + fs - 8;
             int by = y0 + (int) (h * 0.56);
             int bw = Math.min(HostPanel.BUBBLE_WIDTH, x0 + w - bx - 10);
-            int bh = Math.max(60, Math.min(112, (int) (h * 0.17)));
+            int bh = Math.max(76, Math.min(136, (int) (h * 0.19)));
             host.setBounds(0, 0, parent.getWidth(), parent.getHeight());
             host.place(new Rectangle(fx, fy, fs, fs), new Rectangle(bx, by, Math.max(0, bw), bh));
             // 참가자: 앞쪽 바닥
