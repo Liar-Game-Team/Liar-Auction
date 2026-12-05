@@ -74,7 +74,7 @@ public final class GamePanel extends JPanel {
     private final EndBar endBar;
     /** 경매장 안 작품·경매사·참가자 자리 (#76). 배경은 이 패널이 창 전체에 그림 */
     private final HallScene scene;
-    /** 오른쪽 아래 입찰 버튼 (소문·아이템 창 밑) */
+    /** 입찰 버튼 (소문·아이템 판 안, 아이템 함 위) */
     private final JPanel bidBox;
 
     public GamePanel(Consumer<Message> sender) {
@@ -118,16 +118,23 @@ public final class GamePanel extends JPanel {
         board.add(scene, BorderLayout.CENTER);
         JPanel bidBar = auction.bidBar();
         bidBar.setLayout(new java.awt.GridLayout(1, 0, 6, 0));
-        bidBox = Theme.glass(new JPanel(new BorderLayout()), "입찰");
+        for (java.awt.Component c : bidBar.getComponents()) {
+            if (c instanceof javax.swing.JButton button) {
+                // 좁은 판 안에서도 "+100"이 잘리지 않게
+                button.setMargin(new java.awt.Insets(6, 2, 6, 2));
+                button.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 2, 8, 2));
+            }
+        }
+        // 입찰 버튼은 소문·아이템 판 안, 아이템 함 바로 위
+        bidBox = Theme.clear(new JPanel(new BorderLayout()));
+        bidBox.setBorder(Theme.goldBorder("입찰"));
         // 상태줄·소문·아이템·결과 막대도 칸으로 나누지 않고 경매장 안에 떠 있는 판으로
         Theme.glass(status, null);
         Theme.glass(info, "소문 및 아이템 (나만 보임)");
         Theme.glass(endBar, null);
         bidBox.add(bidBar, BorderLayout.CENTER);
-        JPanel side = Theme.clear(new JPanel(new BorderLayout(0, 8)));
-        side.add(info, BorderLayout.CENTER);
-        side.add(bidBox, BorderLayout.SOUTH);
-        board.add(side, BorderLayout.EAST);
+        info.setBidBar(bidBox);
+        board.add(info, BorderLayout.EAST);
 
         // 아래층에 게임 화면, 위층에 떠 있는 채팅창
         JLayeredPane layers = new JLayeredPane();
