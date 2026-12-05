@@ -75,7 +75,7 @@ class MessageTest {
     void multiplayerBreakAndDrawingMessagesRoundTrip() {
         String pixels = "123456" + "0".repeat(250);
         List<Message> messages = List.of(
-                Message.of(Protocol.ROOM_STATE, "alice", "alice,bob", "bob"),
+                Message.of(Protocol.ROOM_STATE, "alice", "alice,bob", "bob", "", "BEAR:0,BEAR:1"),
                 Message.of(Protocol.PHASE, Phase.BREAK_TIME.name(), 60),
                 Message.of(Protocol.PHASE, Phase.BREAK_VOTE.name(), 30),
                 Message.of(Protocol.MISSION, "비밀 임무"),
@@ -95,5 +95,18 @@ class MessageTest {
     @Test
     void intArgNotNumber() {
         assertThrows(IllegalArgumentException.class, () -> Message.parse("REQ_BID|abc").intArg(0));
+    }
+
+    @Test
+    void avatarRoundTrip() {
+        assertEquals(new liarauction.common.Avatar(liarauction.common.Avatar.Species.CAT, 3),
+                liarauction.common.Avatar.parse("CAT:3"));
+        assertEquals("BEAR:0,FOX:5", liarauction.common.Avatar.join(
+                liarauction.common.Avatar.parseList("BEAR:0,FOX:5")));
+        assertEquals(java.util.List.of(), liarauction.common.Avatar.parseList(""));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> liarauction.common.Avatar.parse("CAT:6"));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> liarauction.common.Avatar.parse("CAT"));
     }
 }

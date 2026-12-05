@@ -15,7 +15,7 @@ import liarauction.common.Message;
 import liarauction.common.Protocol;
 
 /**
- * 메인 창. 화면 전환: 로그인 → 방 목록 → 방 → 게임 → (끝나면) 방 → (나가기) 방 목록.
+ * 메인 창. 화면 전환: 로그인 → 방 목록 → 방 → 게임 → (끝나면 결과를 보다가 "대기실로") 방 → (나가기) 방 목록.
  * 로그인·방 목록·방 메시지는 여기서, 나머지 게임 메시지는 {@link GamePanel}에서 처리한다.
  * 채팅과 오류는 지금 보고 있는 화면의 채팅 칸에 보여 준다.
  */
@@ -106,11 +106,13 @@ public final class MainFrame extends JFrame {
             }
             case Protocol.ROOM_STATE -> {
                 gamePanel.stop();
-                roomPanel.update(myName, msg.arg(0), splitNames(msg.arg(1)), splitNames(msg.arg(2)));
+                roomPanel.update(myName, msg.arg(0), splitNames(msg.arg(1)), splitNames(msg.arg(2)),
+                        splitNames(msg.arg(3)), liarauction.common.Avatar.parseList(msg.arg(4)));
                 show(ROOM);
             }
             case Protocol.GAME_START -> {
-                gamePanel.startGame(myName, splitNames(msg.arg(0)), msg.intArg(1), msg.intArg(2));
+                gamePanel.startGame(myName, splitNames(msg.arg(0)), msg.intArg(1), msg.intArg(2),
+                        liarauction.common.Avatar.parseList(msg.arg(3)));
                 show(GAME);
             }
             case Protocol.BROADCAST_CHAT -> {
