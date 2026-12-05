@@ -101,7 +101,7 @@ final class PlayerGallery extends JPanel {
         repaint();
     }
 
-    /** 경매사와 작품을 바라보고 앉은 뒷모습 (#75, #76) */
+    /** 경매사와 작품을 바라보는 뒷모습 (#75, #76) */
     private static final class AnimalSeat extends JPanel {
         private final Avatar avatar;
 
