@@ -43,6 +43,9 @@ public final class InfoPanel extends JPanel {
     private int totalRounds = GameConfig.BASE_ROUNDS;
     private Phase phase = Phase.WAITING;
 
+    /** 아래쪽: (입찰 버튼) · 아이템 함 · 보유 작품 버튼 */
+    private final JPanel south = Theme.clear(new JPanel(new BorderLayout(0, 6)));
+
     public InfoPanel(Consumer<Message> sender) {
         super(new BorderLayout(4, 6));
         Theme.card(this, "소문 및 아이템 (나만 보임)");
@@ -81,11 +84,16 @@ public final class InfoPanel extends JPanel {
         itemRows.add(itemRow(ItemIcons.JAMMER, "교란", "다음 라운드 거짓 소문", jammerCount, jammerButton));
         itemPanel.add(itemRows, BorderLayout.CENTER);
         ownedButton.addActionListener(e -> ownedAction.run());
-        JPanel south = Theme.clear(new JPanel(new BorderLayout(0, 6)));
         south.add(itemPanel, BorderLayout.CENTER);
         south.add(ownedButton, BorderLayout.SOUTH);
         add(south, BorderLayout.SOUTH);
         updateInventory();
+    }
+
+    /** 게임 화면의 입찰 버튼을 아이템 함 바로 위에 둔다 (#76) */
+    void setBidBar(javax.swing.JComponent bidBar) {
+        south.add(bidBar, BorderLayout.NORTH);
+        revalidate();
     }
 
     /** {@code MISSION}: 위쪽에 계속 보이게 두고 기록에도 남긴다 */
