@@ -51,14 +51,14 @@ class AuctionServerTest {
 
             a.send(Message.of(Protocol.REQ_CREATE_ROOM, " 초보만 ", 4, ""));
             assertEquals(Message.of(Protocol.ROOM_JOINED, 1, "초보만", 4, false), a.read());
-            assertEquals(Message.of(Protocol.ROOM_STATE, "철수", "철수", ""), a.read());
+            assertEquals(Message.of(Protocol.ROOM_STATE, "철수", "철수", "", "", "BEAR:0"), a.read());
 
             b.send(Message.of(Protocol.REQ_LOGIN, " 영희 "));
             assertEquals(Message.of(Protocol.LOGIN_OK, "영희"), b.read());
             assertEquals(Message.of(Protocol.ROOM_LIST, "1,초보만,1,4,false,false"), b.read());
 
             b.joinRoom(1);
-            Message state = Message.of(Protocol.ROOM_STATE, "철수", "철수,영희", "");
+            Message state = Message.of(Protocol.ROOM_STATE, "철수", "철수,영희", "", "", "BEAR:0,BEAR:1");
             assertEquals(state, a.readUntil(Protocol.ROOM_STATE));
             assertEquals(state, b.readUntil(Protocol.ROOM_STATE));
         }
@@ -98,7 +98,7 @@ class AuctionServerTest {
             a.send(Message.of(Protocol.REQ_LEAVE_ROOM));
             assertEquals(Message.of(Protocol.ROOM_LEFT), a.readUntil(Protocol.ROOM_LEFT));
             assertEquals(Message.of(Protocol.ROOM_LIST, room + ",방,1,6,false,false"), a.readUntil(Protocol.ROOM_LIST));
-            awaitMessage(b, Message.of(Protocol.ROOM_STATE, "영희", "영희", ""));
+            awaitMessage(b, Message.of(Protocol.ROOM_STATE, "영희", "영희", "", "", "BEAR:1"));
 
             // 마지막 사람이 나가면 방이 사라진다
             b.send(Message.of(Protocol.REQ_LEAVE_ROOM));
@@ -125,7 +125,7 @@ class AuctionServerTest {
                     b.readUntil(Protocol.ERROR), "빠른 입장은 비밀방에 들어가지 않는다");
 
             b.joinRoom(room, "1234");
-            assertEquals(Message.of(Protocol.ROOM_STATE, "철수", "철수,영희", ""), b.readUntil(Protocol.ROOM_STATE));
+            assertEquals(Message.of(Protocol.ROOM_STATE, "철수", "철수,영희", "", "", "BEAR:0,BEAR:1"), b.readUntil(Protocol.ROOM_STATE));
         }
     }
 
@@ -218,12 +218,12 @@ class AuctionServerTest {
             assertEquals(Message.of(Protocol.ERROR, "방장만 시작할 수 있습니다"), b.readUntil(Protocol.ERROR));
 
             b.send(Message.of(Protocol.REQ_READY, true));
-            awaitMessage(c, Message.of(Protocol.ROOM_STATE, "철수", "철수,영희,민수", "영희"));
+            awaitMessage(c, Message.of(Protocol.ROOM_STATE, "철수", "철수,영희,민수", "영희", "", "BEAR:0,BEAR:1,BEAR:2"));
             b.send(Message.of(Protocol.REQ_READY, false));
-            awaitMessage(c, Message.of(Protocol.ROOM_STATE, "철수", "철수,영희,민수", ""));
+            awaitMessage(c, Message.of(Protocol.ROOM_STATE, "철수", "철수,영희,민수", "", "", "BEAR:0,BEAR:1,BEAR:2"));
 
             Message start = TestClient.startGame(host, b, c);
-            assertEquals(Message.of(Protocol.GAME_START, "철수,영희,민수", GameConfig.START_CASH, 8), start);
+            assertEquals(Message.of(Protocol.GAME_START, "철수,영희,민수", GameConfig.START_CASH, 8, "BEAR:0,BEAR:1,BEAR:2"), start);
 
             b.send(Message.of(Protocol.REQ_READY, true));
             assertEquals(Message.of(Protocol.ERROR, "게임 시작 전에만 준비할 수 있습니다"), b.readUntil(Protocol.ERROR));
@@ -267,6 +267,32 @@ class AuctionServerTest {
     }
 
     @Test
+    void playersPickCharactersBeforeReady() throws IOException {
+        try (TestClient a = connect().login("철수"); TestClient b = connect().login("영희")) {
+            int room = a.createRoom("방");
+            b.joinRoom(room);
+            awaitMessage(a, Message.of(Protocol.ROOM_STATE, "철수", "철수,영희", "", "", "BEAR:0,BEAR:1"));
+
+            b.send(Message.of(Protocol.REQ_CHARACTER, "CAT", 3));
+            awaitMessage(a, Message.of(Protocol.ROOM_STATE, "철수", "철수,영희", "", "", "BEAR:0,CAT:3"));
+            b.send(Message.of(Protocol.REQ_CHARACTER, "DRAGON", 1));
+            assertEquals(Message.of(Protocol.ERROR, "없는 캐릭터입니다"), b.readUntil(Protocol.ERROR));
+            b.send(Message.of(Protocol.REQ_CHARACTER, "DOG", 9));
+            assertEquals(Message.of(Protocol.ERROR, "없는 캐릭터입니다"), b.readUntil(Protocol.ERROR));
+
+            b.send(Message.of(Protocol.REQ_READY, true));
+            awaitMessage(a, Message.of(Protocol.ROOM_STATE, "철수", "철수,영희", "영희", "", "BEAR:0,CAT:3"));
+            b.send(Message.of(Protocol.REQ_CHARACTER, "DOG", 2));
+            assertEquals(Message.of(Protocol.ERROR, "준비를 풀어야 캐릭터를 바꿀 수 있습니다"), b.readUntil(Protocol.ERROR));
+
+            a.send(Message.of(Protocol.REQ_CHARACTER, "FOX", 5));
+            a.send(Message.of(Protocol.REQ_START));
+            assertEquals(Message.of(Protocol.GAME_START, "철수,영희", GameConfig.START_CASH, 8, "FOX:5,CAT:3"),
+                    a.readUntil(Protocol.GAME_START));
+        }
+    }
+
+    @Test
     void lastOpponentLeavingReturnsToWaitingAndNewPlayerCanJoin() throws IOException {
         try (TestClient a = connect().login("철수"); TestClient c = connect().login("민수")) {
             int room = a.createRoom("방");
@@ -275,12 +301,12 @@ class AuctionServerTest {
                 TestClient.startGame(a, b);
             }
             assertEquals(Message.of(Protocol.PLAYER_LEFT, "영희"), a.readUntil(Protocol.PLAYER_LEFT));
-            assertEquals(Message.of(Protocol.ROOM_STATE, "철수", "철수", ""), a.readUntil(Protocol.ROOM_STATE));
+            assertEquals(Message.of(Protocol.ROOM_STATE, "철수", "철수", "", "", "BEAR:0"), a.readUntil(Protocol.ROOM_STATE));
             awaitMessage(c, Message.of(Protocol.ROOM_LIST, room + ",방,1,6,false,false"));
 
             c.joinRoom(room);
-            assertEquals(Message.of(Protocol.ROOM_STATE, "철수", "철수,민수", ""), a.readUntil(Protocol.ROOM_STATE));
-            assertEquals(Message.of(Protocol.GAME_START, "철수,민수", GameConfig.START_CASH, 8),
+            assertEquals(Message.of(Protocol.ROOM_STATE, "철수", "철수,민수", "", "", "BEAR:0,BEAR:1"), a.readUntil(Protocol.ROOM_STATE));
+            assertEquals(Message.of(Protocol.GAME_START, "철수,민수", GameConfig.START_CASH, 8, "BEAR:0,BEAR:1"),
                     TestClient.startGame(a, c));
         }
     }
@@ -293,8 +319,8 @@ class AuctionServerTest {
             b.joinRoom(room1);
             int room2 = c.createRoom("2번");
             d.joinRoom(room2);
-            assertEquals(Message.of(Protocol.GAME_START, "a,b", GameConfig.START_CASH, 8), TestClient.startGame(a, b));
-            assertEquals(Message.of(Protocol.GAME_START, "c,d", GameConfig.START_CASH, 8), TestClient.startGame(c, d));
+            assertEquals(Message.of(Protocol.GAME_START, "a,b", GameConfig.START_CASH, 8, "BEAR:0,BEAR:1"), TestClient.startGame(a, b));
+            assertEquals(Message.of(Protocol.GAME_START, "c,d", GameConfig.START_CASH, 8, "BEAR:0,BEAR:1"), TestClient.startGame(c, d));
 
             GameState g1 = server.lobby().room(room1).state();
             GameState g2 = server.lobby().room(room2).state();
@@ -319,7 +345,7 @@ class AuctionServerTest {
             others.add(track(connect().login("p" + i)).joinRoom(room));
         }
         Message start = TestClient.startGame(host, others.toArray(new TestClient[0]));
-        assertEquals(Message.of(Protocol.GAME_START, "p1,p2,p3,p4,p5", GameConfig.START_CASH, 10), start);
+        assertEquals(Message.of(Protocol.GAME_START, "p1,p2,p3,p4,p5", GameConfig.START_CASH, 10, "BEAR:0,BEAR:1,BEAR:2,BEAR:3,BEAR:4"), start);
         GameRoom r = server.lobby().room(room);
         synchronized (r) {
             assertEquals(10, r.state().totalRounds());
@@ -369,8 +395,8 @@ class AuctionServerTest {
                     bob.send(Message.of(Protocol.REQ_USE_ITEM, "JAMMER"));
                     assertEquals("CERTIFICATE", alice.readUntil(Protocol.ITEM_RESULT).arg(0));
                     assertEquals("JAMMER", bob.readUntil(Protocol.ITEM_RESULT).arg(0));
-                    assertEquals(Message.of(Protocol.ITEMS, 0, 1), alice.readUntil(Protocol.ITEMS));
-                    assertEquals(Message.of(Protocol.ITEMS, 1, 0), bob.readUntil(Protocol.ITEMS));
+                    assertEquals(Message.of(Protocol.ITEMS, 0, 1, 1), alice.readUntil(Protocol.ITEMS));
+                    assertEquals(Message.of(Protocol.ITEMS, 1, 0, 1), bob.readUntil(Protocol.ITEMS));
                 }
 
                 alice.readUntil(Protocol.RUMOR);
@@ -451,12 +477,31 @@ class AuctionServerTest {
                 assertTrue(resultA.arg(1).contains("실제 가치 " + artwork.realValue() + "만원"));
             }
 
-            // 끝나면 같은 사람들로 방 대기 상태, 다시 시작 가능
-            Message waiting = Message.of(Protocol.ROOM_STATE, "alice", "alice,bob", "");
+            // 끝나도 경매장에 남는다 (#78): 각자 "대기실로"를 눌러야 대기실 화면(ROOM_STATE)이 온다
+            alice.send(Message.of(Protocol.REQ_RETURN_ROOM));
+            assertEquals(Message.of(Protocol.ROOM_STATE, "alice", "alice,bob", "", "bob", "BEAR:0,BEAR:1"),
+                    alice.readUntil(Protocol.ROOM_STATE));
+
+            bob.send(Message.of(Protocol.REQ_READY, true));
+            Message m;
+            do {
+                m = bob.read();
+                assertNotEquals(Protocol.ROOM_STATE, m.command(), "결과를 보는 사람에게는 대기실 화면이 가지 않음");
+            } while (!Protocol.ERROR.equals(m.command()));
+            assertEquals(Message.of(Protocol.ERROR, "대기실로 돌아온 뒤에 준비할 수 있습니다"), m);
+            alice.send(Message.of(Protocol.REQ_START));
+            assertEquals(Message.of(Protocol.ERROR, "아직 결과를 보고 있는 사람: bob"), alice.readUntil(Protocol.ERROR));
+            bob.send(Message.of(Protocol.REQ_CHAT, "한 판 더?"));
+            assertEquals(Message.of(Protocol.BROADCAST_CHAT, "bob", "한 판 더?"), alice.readUntil(Protocol.BROADCAST_CHAT));
+
+            bob.send(Message.of(Protocol.REQ_RETURN_ROOM));
+            Message waiting = Message.of(Protocol.ROOM_STATE, "alice", "alice,bob", "", "", "BEAR:0,BEAR:1");
             assertEquals(waiting, alice.readUntil(Protocol.ROOM_STATE));
             assertEquals(waiting, bob.readUntil(Protocol.ROOM_STATE));
-            assertEquals(Phase.WAITING, room.state().phase());
-            assertEquals(Message.of(Protocol.GAME_START, "alice,bob", GameConfig.START_CASH, 8),
+            bob.send(Message.of(Protocol.REQ_RETURN_ROOM));
+            assertEquals(Message.of(Protocol.ERROR, "돌아갈 대기실이 없습니다 (게임이 끝난 뒤에 누를 수 있습니다)"),
+                    bob.readUntil(Protocol.ERROR));
+            assertEquals(Message.of(Protocol.GAME_START, "alice,bob", GameConfig.START_CASH, 8, "BEAR:0,BEAR:1"),
                     TestClient.startGame(alice, bob));
         }
     }

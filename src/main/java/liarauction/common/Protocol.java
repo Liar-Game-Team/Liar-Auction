@@ -45,6 +45,14 @@ public final class Protocol {
     public static final String REQ_READY = "REQ_READY";
     /** {@code REQ_START} 방장만, 2명 이상이고 나머지가 모두 준비했을 때 게임 시작 */
     public static final String REQ_START = "REQ_START";
+    /** {@code REQ_STEAL|target|round} 뺏기 아이템: target이 가진 round 라운드 작품을 걸고 결투 신청 (게임 중 아무 때나) */
+    public static final String REQ_STEAL = "REQ_STEAL";
+    /** {@code REQ_DUEL_ANSWER|duelId|choice} 결투 미니게임에서 보기 고르기 (0부터) */
+    public static final String REQ_DUEL_ANSWER = "REQ_DUEL_ANSWER";
+    /** {@code REQ_CHARACTER|species|color} 대기실에서 캐릭터 고르기 ({@link Avatar}), 준비 전에만 */
+    public static final String REQ_CHARACTER = "REQ_CHARACTER";
+    /** {@code REQ_RETURN_ROOM} 게임이 끝난 뒤 경매장에서 결과를 보다가 같은 방 대기실로 돌아가기 */
+    public static final String REQ_RETURN_ROOM = "REQ_RETURN_ROOM";
     /** {@code REQ_DRAWING|pixels} 16×16 픽셀 그림 제출 */
     public static final String REQ_DRAWING = "REQ_DRAWING";
     /** {@code REQ_DRAWING_VOTE|artist} 투표할 작품의 제출자 */
@@ -67,12 +75,17 @@ public final class Protocol {
     /** {@code ROOM_LEFT} 방에서 나와 방 목록 화면으로 */
     public static final String ROOM_LEFT = "ROOM_LEFT";
     /**
-     * {@code ROOM_STATE|host|players|readyPlayers} 방 대기 상태. 입장·퇴장·준비가 바뀔 때마다,
-     * 게임이 끝나 방으로 돌아올 때 전송. players·readyPlayers는 입장 순서대로
-     * {@link #LIST_SEPARATOR}로 이은 닉네임 (준비한 사람이 없으면 빈 문자열)
+     * {@code ROOM_STATE|host|players|readyPlayers|viewingResults|characters} 방 대기 상태. 입장·퇴장·준비가 바뀔 때마다,
+     * 게임이 끝난 뒤 "대기실로"를 누를 때 전송 (아직 결과를 보고 있는 사람에게는 보내지 않음).
+     * 목록은 모두 입장 순서대로 {@link #LIST_SEPARATOR}로 이은 닉네임 (없으면 빈 문자열),
+     * viewingResults는 아직 경매장에서 지난 게임 결과를 보고 있는 사람,
+     * characters는 players와 같은 순서의 캐릭터 ({@link Avatar}, 예: {@code BEAR:0,CAT:3})
      */
     public static final String ROOM_STATE = "ROOM_STATE";
-    /** {@code GAME_START|players|startCash|totalRounds} 게임 시작. players는 입장 순서대로 쉼표로 이은 닉네임 */
+    /**
+     * {@code GAME_START|players|startCash|totalRounds|characters} 게임 시작. players는 입장 순서대로 쉼표로 이은 닉네임,
+     * characters는 같은 순서의 캐릭터
+     */
     public static final String GAME_START = "GAME_START";
     /** {@code BROADCAST_CHAT|sender|message} 채팅. 방 목록 화면이면 방 목록에 있는 사람끼리, 방 안이면 그 방 사람끼리 */
     public static final String BROADCAST_CHAT = "BROADCAST_CHAT";
@@ -80,8 +93,18 @@ public final class Protocol {
     public static final String START_ROUND = "START_ROUND";
     /** {@code PHASE|phaseName|seconds} 단계 전환 ({@link Phase} 이름), 남은 시간 */
     public static final String PHASE = "PHASE";
-    /** {@code ITEMS|certificates|jammers} 아이템 보유 수 */
+    /** {@code ITEMS|certificates|jammers|steals} 아이템 보유 수 */
     public static final String ITEMS = "ITEMS";
+    /**
+     * {@code DUEL_START|duelId|game|attacker|defender|round|title|question|choices|seconds} 결투 문제 (모두에게, 결투하는 두 사람만 고름).
+     * game은 RPS(가위바위보)·MATH(암산)·QUIZ(넌센스 퀴즈), choices는 쉼표로 이은 보기. 가위바위보가 비기면 같은 duelId로 다시 옴
+     */
+    public static final String DUEL_START = "DUEL_START";
+    /**
+     * {@code DUEL_RESULT|duelId|winner|attacker|defender|round|text} 결투 결과 (모두에게).
+     * winner가 attacker면 그 라운드 작품이 attacker에게 넘어감, 취소되면 winner = {@link #NONE}
+     */
+    public static final String DUEL_RESULT = "DUEL_RESULT";
     /** {@code ITEM_RESULT|item|infoText} 개인 아이템 사용 결과 */
     public static final String ITEM_RESULT = "ITEM_RESULT";
     /** {@code MISSION|text} 브레이크타임의 히든 미션, 본인에게만 1인당 1개 */
@@ -105,7 +128,10 @@ public final class Protocol {
     public static final String RESULT_PLAYER = "RESULT_PLAYER";
     /** {@code RESULT_ARTWORK|round|title|artist|grade|value|owner} 작품 진위 공개 한 줄 (유찰이면 owner = 유찰) */
     public static final String RESULT_ARTWORK = "RESULT_ARTWORK";
-    /** {@code GAME_OVER|winner|details} 최종 결과 (결과 줄을 다 보낸 뒤), 1등이 여러 명이면 winner = {@link #DRAW} */
+    /**
+     * {@code GAME_OVER|winner|details} 최종 결과 (결과 줄을 다 보낸 뒤), 1등이 여러 명이면 winner = {@link #DRAW}.
+     * 받은 뒤에도 경매장에 남아 채팅할 수 있고, {@link #REQ_RETURN_ROOM} 또는 {@link #REQ_LEAVE_ROOM}으로 나간다
+     */
     public static final String GAME_OVER = "GAME_OVER";
     /** {@code ERROR|reason} 잘못된 요청 등 */
     public static final String ERROR = "ERROR";
@@ -137,6 +163,10 @@ public final class Protocol {
             Map.entry(REQ_LEAVE_ROOM, 0),
             Map.entry(REQ_READY, 1),
             Map.entry(REQ_START, 0),
+            Map.entry(REQ_RETURN_ROOM, 0),
+            Map.entry(REQ_CHARACTER, 2),
+            Map.entry(REQ_STEAL, 2),
+            Map.entry(REQ_DUEL_ANSWER, 2),
             Map.entry(REQ_DRAWING, 1),
             Map.entry(REQ_DRAWING_VOTE, 1),
             Map.entry(LOGIN_OK, 1),
@@ -144,12 +174,14 @@ public final class Protocol {
             Map.entry(ROOM_LIST, 1),
             Map.entry(ROOM_JOINED, 4),
             Map.entry(ROOM_LEFT, 0),
-            Map.entry(ROOM_STATE, 3),
-            Map.entry(GAME_START, 3),
+            Map.entry(ROOM_STATE, 5),
+            Map.entry(GAME_START, 4),
             Map.entry(BROADCAST_CHAT, 2),
             Map.entry(START_ROUND, 4),
             Map.entry(PHASE, 2),
-            Map.entry(ITEMS, 2),
+            Map.entry(ITEMS, 3),
+            Map.entry(DUEL_START, 9),
+            Map.entry(DUEL_RESULT, 6),
             Map.entry(ITEM_RESULT, 2),
             Map.entry(RUMOR, 1),
             Map.entry(MISSION, 1),
