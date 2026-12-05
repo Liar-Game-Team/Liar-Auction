@@ -164,6 +164,35 @@ public final class Theme {
         return c;
     }
 
+    /** 경매장 안에 떠 있는 판: 경매장이 살짝 비치는 어두운 바탕 + 금색 테두리 (#76) */
+    public static <T extends JComponent> T glass(T c, String title) {
+        Border inner = title == null
+                ? BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(GOLD_DIM),
+                        BorderFactory.createEmptyBorder(6, 8, 6, 8))
+                : goldBorder(title);
+        int lift = title == null ? 0 : c.getFontMetrics(BOLD).getHeight() / 2;
+        c.setOpaque(false);
+        c.setBorder(new Border() {
+            @Override
+            public void paintBorder(java.awt.Component comp, java.awt.Graphics g, int x, int y, int w, int h) {
+                g.setColor(new Color(CARD.getRed(), CARD.getGreen(), CARD.getBlue(), 215));
+                g.fillRect(x, y + lift, w, h - lift);
+                inner.paintBorder(comp, g, x, y, w, h);
+            }
+
+            @Override
+            public java.awt.Insets getBorderInsets(java.awt.Component comp) {
+                return inner.getBorderInsets(comp);
+            }
+
+            @Override
+            public boolean isBorderOpaque() {
+                return false;
+            }
+        });
+        return c;
+    }
+
     /** 경매장 배경이 비치도록 투명하게 */
     public static <T extends JComponent> T clear(T c) {
         c.setOpaque(false);
