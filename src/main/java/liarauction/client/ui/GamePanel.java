@@ -63,8 +63,9 @@ public final class GamePanel extends JPanel {
     private int currentRound;
     /** 게임이 끝난 뒤 보이는 막대: 결과 다시 보기, 대기실로, 방 나가기 (#78) */
     private final EndBar endBar;
-    /** 카펫 줄: 경매사 + 참가자 자리 (결과를 볼 때는 숨겨서 결과를 넓게) */
-    private final JPanel carpet;
+    /** 경매장 무대: 벽의 작품, 카펫 위 경매사, 맨 앞줄 자리 (#76) */
+    private final JPanel stage;
+    private final HallLayout hallLayout = new HallLayout();
 
     public GamePanel(Consumer<Message> sender) {
         super(new BorderLayout());
@@ -89,12 +90,11 @@ public final class GamePanel extends JPanel {
         board.add(north, BorderLayout.NORTH);
         // 경매장 (#76): 벽에는 작품(쉬는 시간엔 그림판, 끝나면 결과), 카펫 가운데에는 연단의 경매사,
         // 맨 앞줄에는 경매사와 작품을 바라보는 참가자 자리
-        carpet = Theme.clear(new JPanel(new BorderLayout(0, 2)));
-        carpet.add(host, BorderLayout.NORTH);
-        carpet.add(players, BorderLayout.CENTER);
-        JPanel stage = Theme.clear(new JPanel(new BorderLayout(0, 4)));
-        stage.add(stageContent, BorderLayout.CENTER);
-        stage.add(carpet, BorderLayout.SOUTH);
+        stage = Theme.clear(new JPanel(hallLayout));
+        // 먼저 넣은 것이 위에 그려진다: 작품(입찰 버튼)이 경매사 머리보다 위
+        stage.add(stageContent);
+        stage.add(host);
+        stage.add(players);
         board.add(stage, BorderLayout.CENTER);
         board.add(info, BorderLayout.EAST);
 
@@ -222,13 +222,75 @@ public final class GamePanel extends JPanel {
         g.drawImage(hallCache, 0, 0, null);
     }
 
-    /** 벽과 카펫의 경계: 경매사 연단의 윗부분 (아직 배치 전이면 화면의 60%) */
+    /** 벽과 카펫의 경계: 작품 바로 아래 (그림판·결과를 크게 볼 때는 화면의 80%) */
     int floorY() {
-        if (host.getHeight() <= 0 || !carpet.isVisible()) {
+        if (stage.getHeight() <= 0 || hallLayout.full) {
             return (int) (getHeight() * 0.80);
         }
-        java.awt.Point at = javax.swing.SwingUtilities.convertPoint(host.getParent(), host.getLocation(), this);
-        return at.y + (int) (host.getHeight() * 0.72);
+        java.awt.Point at = javax.swing.SwingUtilities.convertPoint(stage.getParent(), stage.getLocation(), this);
+        return at.y + hallLayout.floor;
+    }
+
+    /** 그림판·결과처럼 무대 전체를 쓸 때는 경매사와 자리를 숨긴다 */
+    private void setFullStage(boolean full) {
+        hallLayout.full = full;
+        host.setVisible(!full);
+        players.setVisible(!full);
+        stage.revalidate();
+        repaint();
+    }
+
+    /**
+     * 경매장 배치 (#76). 창 크기와 상관없이 비율로 나눈다.
+     * <pre>
+     *   벽   : 작품 액자 (무대 높이의 {@value #WALL} 만큼)
+     *   카펫 : 작품 바로 아래 가운데에 경매사(크게), 오른쪽에 말풍선
+     *   맨 앞: 경매사를 바라보는 참가자 자리
+     * </pre>
+     */
+    private final class HallLayout implements LayoutManager {
+        static final double WALL = 0.52;
+        boolean full;
+        /** 무대 안에서 벽과 카펫의 경계 y */
+        int floor;
+
+        @Override
+        public void layoutContainer(Container parent) {
+            int w = parent.getWidth();
+            int h = parent.getHeight();
+            if (full) {
+                stageContent.setBounds(0, 0, w, h);
+                floor = h;
+                return;
+            }
+            int wall = (int) (h * WALL);
+            stageContent.setBounds(0, 0, w, wall);
+            floor = wall;
+            int seatH = Math.max(84, (int) (h * 0.17));
+            // 경매사: 머리는 벽 끝에 살짝 걸치고 몸과 연단은 카펫 위
+            int size = Math.max(120, Math.min((int) (h * 0.40), (int) ((h - seatH - wall) / 0.92)));
+            int top = wall - (int) (size * 0.08);
+            host.setBounds(0, top, w, size);
+            players.setBounds(0, h - seatH, w, seatH);
+        }
+
+        @Override
+        public Dimension preferredLayoutSize(Container parent) {
+            return new Dimension(600, 500);
+        }
+
+        @Override
+        public Dimension minimumLayoutSize(Container parent) {
+            return new Dimension(400, 400);
+        }
+
+        @Override
+        public void addLayoutComponent(String name, java.awt.Component comp) {
+        }
+
+        @Override
+        public void removeLayoutComponent(java.awt.Component comp) {
+        }
     }
 
     @Override
@@ -256,7 +318,7 @@ public final class GamePanel extends JPanel {
             resultBoard = null;
         }
         showingResult = false;
-        carpet.setVisible(true);
+        setFullStage(false);
         endBar.setVisible(false);
         auction.clear();
         floatingChat.reset();
@@ -305,8 +367,10 @@ public final class GamePanel extends JPanel {
                         if (phase == Phase.BREAK_TIME) {
                             drawing.beginDrawing();
                             stageCards.show(stageContent, "drawing");
+                            setFullStage(true);
                         } else if (phase == Phase.REVEAL) {
                             stageCards.show(stageContent, "auction");
+                            setFullStage(false);
                         } else if (phase == Phase.NEGOTIATION) {
                             floatingChat.expand();
                         } else if (phase == Phase.AUCTION) {
@@ -411,9 +475,7 @@ public final class GamePanel extends JPanel {
         }
         showingResult = show;
         stageCards.show(stageContent, show ? "result" : "auction");
-        carpet.setVisible(!show);
-        revalidate();
-        repaint();
+        setFullStage(show);
         endBar.resultButton.setText(show ? "경매장 보기" : "결과 보기");
     }
 
