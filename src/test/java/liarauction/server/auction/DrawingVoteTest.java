@@ -53,4 +53,15 @@ class DrawingVoteTest {
         vote.beginVoting();
         assertThrows(IllegalStateException.class, () -> vote.submit("bob", BOB));
     }
+
+    @Test
+    void tracksSubmittedDrawingsAndRemovesDepartedArtists() {
+        DrawingVote vote = new DrawingVote(new Random(1));
+        assertEquals(0, vote.submittedCount());
+        vote.submit("alice", ALICE);
+        vote.submit("bob", BOB);
+        assertEquals(2, vote.submittedCount());
+        vote.removePlayer("bob");
+        assertEquals(1, vote.submittedCount());
+    }
 }

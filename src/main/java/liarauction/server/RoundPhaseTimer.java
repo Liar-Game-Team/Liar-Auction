@@ -91,6 +91,26 @@ public final class RoundPhaseTimer implements AutoCloseable {
         }
     }
 
+    /** Advances from break time to voting without blocking a caller holding the room lock. */
+    public void requestBreakTimeFinish() {
+        if (closed) {
+            return;
+        }
+        try {
+            scheduler.execute(() -> {
+                synchronized (RoundPhaseTimer.this) {
+                    if (!closed && started && !resultPending && game.phase() == Phase.BREAK_TIME) {
+                        enterPhase(Phase.BREAK_VOTE);
+                    }
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            if (!closed) {
+                throw e;
+            }
+        }
+    }
+
     private void startNextRound() {
         Artwork artwork = game.startNextRound();
         listener.onRoundStarted(game.round(), artwork.title(), artwork.artist());
@@ -142,7 +162,13 @@ public final class RoundPhaseTimer implements AutoCloseable {
             case RUMOR -> enterPhase(Phase.NEGOTIATION);
             case NEGOTIATION -> enterPhase(Phase.AUCTION);
             case AUCTION -> finishAuctionPhase();
-            case BREAK_TIME -> enterPhase(Phase.BREAK_VOTE);
+            case BREAK_TIME -> {
+                if (listener.onBreakTimeFinished()) {
+                    startNextRound();
+                } else {
+                    enterPhase(Phase.BREAK_VOTE);
+                }
+            }
             case BREAK_VOTE -> {
                 if (listener.onBreakVotingFinished()) {
                     enterPhase(Phase.BREAK_VOTE);
@@ -234,6 +260,11 @@ public final class RoundPhaseTimer implements AutoCloseable {
 
         /** 투표 동점이면 한 번 더 투표한다. */
         boolean onBreakVotingFinished();
+
+        /** Returns true when break time can skip voting, for example when no drawings were submitted. */
+        default boolean onBreakTimeFinished() {
+            return false;
+        }
 
         void onGameFinished();
     }

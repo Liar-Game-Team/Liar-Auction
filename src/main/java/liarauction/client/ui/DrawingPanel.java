@@ -9,12 +9,15 @@ import java.awt.image.BufferedImage;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Consumer;
+import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.SwingConstants;
+import javax.swing.JToggleButton;
 import liarauction.common.Message;
 import liarauction.common.PixelDrawing;
 import liarauction.common.Protocol;
@@ -25,7 +28,8 @@ final class DrawingPanel extends JPanel {
     private final JPanel contents = Theme.clear(new JPanel(cards));
     private final PixelCanvas drawing = new PixelCanvas(true);
     private final JPanel candidates = Theme.clear(new JPanel(new GridLayout(0, 3, 8, 8)));
-    private final Map<String, JButton> candidateButtons = new LinkedHashMap<>();
+    private final Map<String, JToggleButton> candidateButtons = new LinkedHashMap<>();
+    private final ButtonGroup candidateGroup = new ButtonGroup();
     private final JLabel notice = new JLabel(" ", SwingConstants.CENTER);
     private final Consumer<Message> sender;
 
@@ -47,8 +51,8 @@ final class DrawingPanel extends JPanel {
                 swatchGraphics.dispose();
             }
             JButton button = new JButton(i == 0 ? "지우개" : "", new ImageIcon(swatch));
-            button.setToolTipText("색상 " + i);
-            button.setPreferredSize(new Dimension(i == 0 ? 90 : 42, 34));
+            button.setToolTipText(i == 0 ? "그림 지우기" : "색상 " + i);
+            button.setPreferredSize(new Dimension(i == 0 ? 120 : 42, 40));
             button.addActionListener(event -> drawing.setSelectedColor(color));
             controls.add(button);
         }
@@ -71,7 +75,9 @@ final class DrawingPanel extends JPanel {
 
     void beginVoting(int count) {
         candidates.removeAll();
+        candidateButtons.values().forEach(candidateGroup::remove);
         candidateButtons.clear();
+        candidateGroup.clearSelection();
         notice.setText(count == 0 ? "제출된 그림이 없습니다" : "경매에 올릴 그림을 선택하세요");
         cards.show(contents, "vote");
         candidates.revalidate();
@@ -89,10 +95,18 @@ final class DrawingPanel extends JPanel {
         } finally {
             graphics.dispose();
         }
-        JButton button = new JButton(artist, new ImageIcon(preview));
+        JToggleButton button = new JToggleButton(artist, new ImageIcon(preview));
         button.setHorizontalTextPosition(SwingConstants.CENTER);
         button.setVerticalTextPosition(SwingConstants.BOTTOM);
+        button.setOpaque(true);
+        button.setBackground(Theme.CARD);
+        button.setForeground(Theme.TEXT);
+        button.setBorder(BorderFactory.createLineBorder(Theme.GOLD_DIM, 2));
+        button.addItemListener(event -> button.setBorder(BorderFactory.createLineBorder(
+                button.isSelected() ? Theme.GOLD_LIGHT : Theme.GOLD_DIM,
+                button.isSelected() ? 4 : 2)));
         button.addActionListener(event -> sender.accept(Message.of(Protocol.REQ_DRAWING_VOTE, artist)));
+        candidateGroup.add(button);
         candidateButtons.put(artist, button);
         candidates.add(button);
         candidates.revalidate();
@@ -100,8 +114,9 @@ final class DrawingPanel extends JPanel {
     }
 
     void removeCandidate(String artist) {
-        JButton button = candidateButtons.remove(artist);
+        JToggleButton button = candidateButtons.remove(artist);
         if (button != null) {
+            candidateGroup.remove(button);
             candidates.remove(button);
             candidates.revalidate();
             candidates.repaint();

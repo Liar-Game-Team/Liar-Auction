@@ -35,6 +35,10 @@ final class DrawingVote {
         drawings.put(artist, drawing);
     }
 
+    int submittedCount() {
+        return drawings.size();
+    }
+
     Map<String, PixelDrawing> beginVoting() {
         if (attempt == 0) {
             candidates = List.copyOf(drawings.keySet());

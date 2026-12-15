@@ -99,6 +99,20 @@ class RoundPhaseTimerTest {
         }
     }
 
+    @Test
+    void skipsBreakVoteWhenListenerReportsNoDrawings() throws Exception {
+        GameState game = newGame();
+        RecordingListener listener = new RecordingListener();
+        listener.skipBreakVote = true;
+        try (RoundPhaseTimer timer = new RoundPhaseTimer(game, timing(Duration.ofMillis(5)), listener)) {
+            timer.start();
+            assertTrue(listener.gameFinished.await(4, TimeUnit.SECONDS));
+            List<Phase> halfway = listener.phasesByRound.get(game.breakAfterRound() - 1);
+            assertTrue(halfway.contains(Phase.BREAK_TIME));
+            assertFalse(halfway.contains(Phase.BREAK_VOTE));
+        }
+    }
+
     private static AuctionTiming timing(Duration phaseDuration) {
         return timing(phaseDuration, phaseDuration);
     }
@@ -136,6 +150,7 @@ class RoundPhaseTimerTest {
         private final List<List<Phase>> phasesByRound = new ArrayList<>();
         private final List<Artwork> auctionsClosed = new ArrayList<>();
         private boolean revoteOnce;
+        private boolean skipBreakVote;
 
         private RecordingListener() {
         }
@@ -172,6 +187,11 @@ class RoundPhaseTimerTest {
                 return true;
             }
             return false;
+        }
+
+        @Override
+        public boolean onBreakTimeFinished() {
+            return skipBreakVote;
         }
 
         @Override
