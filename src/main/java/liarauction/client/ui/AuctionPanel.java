@@ -115,6 +115,25 @@ public final class AuctionPanel extends JPanel {
                 : "<html><div style='text-align:center'>" + escape(text) + "</div></html>");
     }
 
+    void showBidRejection(String reason) {
+        showNotice(bidRejectionText(reason));
+    }
+
+    static String bidRejectionText(String reason) {
+        if (reason == null) {
+            return "입찰할 수 없습니다.";
+        }
+        return switch (reason) {
+            case "INSUFFICIENT_CASH" -> "현금이 부족합니다.";
+            case "INVALID_INCREMENT" -> "입찰 금액이 올바르지 않습니다.";
+            case "INVALID_PHASE" -> "지금은 입찰할 수 없습니다.";
+            case "AUCTION_CLOSED" -> "입찰이 마감되었습니다.";
+            case "PRICE_OVERFLOW" -> "입찰 금액이 너무 큽니다.";
+            case "UNKNOWN_PLAYER" -> "참가자 정보를 확인할 수 없어 입찰할 수 없습니다.";
+            default -> "입찰할 수 없습니다.";
+        };
+    }
+
     private static String escape(String s) {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
