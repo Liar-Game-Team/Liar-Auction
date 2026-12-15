@@ -43,6 +43,7 @@ public final class GamePanel extends JPanel {
     private final HostPanel host = new HostPanel();
     private final PlayerGallery players = new PlayerGallery();
     private final HostScript script = new HostScript();
+    private final FullScreenReveal reveal = new FullScreenReveal();
     /** 게임 결과 줄 (GAME_OVER가 오면 결과 창으로) */
     private final List<ResultDialog.PlayerRow> resultPlayers = new ArrayList<>();
     private final List<ResultDialog.ArtworkRow> resultArtworks = new ArrayList<>();
@@ -73,9 +74,10 @@ public final class GamePanel extends JPanel {
 
         // 아래층에 게임 화면, 위층에 떠 있는 채팅창
         JLayeredPane layers = new JLayeredPane();
-        layers.setLayout(new FloatLayout(board, floatingChat));
+        layers.setLayout(new FloatLayout(board, floatingChat, reveal));
         layers.add(board, JLayeredPane.DEFAULT_LAYER);
         layers.add(floatingChat, JLayeredPane.PALETTE_LAYER);
+        layers.add(reveal, JLayeredPane.MODAL_LAYER);
         add(layers, BorderLayout.CENTER);
     }
 
@@ -83,11 +85,13 @@ public final class GamePanel extends JPanel {
     private static final class FloatLayout implements LayoutManager {
         private final JPanel board;
         private final FloatingChat chat;
+        private final FullScreenReveal reveal;
         private boolean placed;
 
-        FloatLayout(JPanel board, FloatingChat chat) {
+        FloatLayout(JPanel board, FloatingChat chat, FullScreenReveal reveal) {
             this.board = board;
             this.chat = chat;
+            this.reveal = reveal;
         }
 
         @Override
@@ -95,6 +99,7 @@ public final class GamePanel extends JPanel {
             int w = parent.getWidth();
             int h = parent.getHeight();
             board.setBounds(0, 0, w, h);
+            reveal.setBounds(0, 0, w, h);
             Dimension size = chat.getPreferredSize();
             if (!placed && w > 0 && h > 0) {
                 chat.setBounds(14, h - size.height - 10, size.width, size.height);
@@ -132,6 +137,7 @@ public final class GamePanel extends JPanel {
     public void startGame(String myName, List<String> players, int startCash, int totalRounds) {
         this.myName = myName;
         currentRound = 0;
+        reveal.clear();
         stageCards.show(stageContent, "auction");
         this.players.startGame(myName, players);
         resultPlayers.clear();
@@ -152,6 +158,7 @@ public final class GamePanel extends JPanel {
 
     public void stop() {
         status.stop();
+        reveal.clear();
     }
 
     /** {@code GAME_START} 이후 받는 메시지 처리 */
@@ -165,6 +172,7 @@ public final class GamePanel extends JPanel {
                     status.setRound(currentRound);
                     info.setRound(currentRound);
                     auction.showArtwork(msg.arg(1), msg.arg(2), msg.intArg(3));
+                    reveal.startReveal();
                     info.addLine("--- 라운드 " + msg.arg(0) + " ---");
                 }
                 case Protocol.PHASE -> {
