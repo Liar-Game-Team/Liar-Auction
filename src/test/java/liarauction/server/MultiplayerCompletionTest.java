@@ -70,7 +70,8 @@ class MultiplayerCompletionTest {
                 assertEquals(totalRounds, rounds);
                 assertEquals(totalRounds, auctions);
                 assertEquals(1, breakCount);
-                assertEquals(1, voteCount);
+                // 아무도 그림을 내지 않았으므로 투표는 건너뛴다 (#14)
+                assertEquals(0, voteCount);
                 assertEquals(1, missions);
                 assertEquals(playerCount, results);
                 assertEquals(totalRounds, artworkResults);
