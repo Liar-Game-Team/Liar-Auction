@@ -68,6 +68,7 @@ public final class GamePanel extends JPanel {
     private final CertificateScroll scroll = new CertificateScroll();
     private String currentTitle = "";
     private boolean showingResult;
+    private final FullScreenReveal reveal = new FullScreenReveal();
     private String myName = "";
     private int currentRound;
     /** 게임이 끝난 뒤 보이는 막대: 결과 다시 보기, 대기실로, 방 나가기 (#78) */
@@ -138,13 +139,15 @@ public final class GamePanel extends JPanel {
 
         // 아래층에 게임 화면, 위층에 떠 있는 채팅창
         JLayeredPane layers = new JLayeredPane();
-        layers.setLayout(new FloatLayout(board, floatingChat, ownedWindow, info, scroll, stealPicker, duelWindow));
+        layers.setLayout(new FloatLayout(board, floatingChat, ownedWindow, info, scroll, stealPicker, duelWindow,
+                reveal));
         layers.add(board, JLayeredPane.DEFAULT_LAYER);
         layers.add(floatingChat, JLayeredPane.PALETTE_LAYER);
         layers.add(ownedWindow, JLayeredPane.MODAL_LAYER);
         layers.add(scroll, JLayeredPane.POPUP_LAYER);
         layers.add(stealPicker, JLayeredPane.POPUP_LAYER);
         layers.add(duelWindow, JLayeredPane.DRAG_LAYER);
+        layers.add(reveal, JLayeredPane.MODAL_LAYER);
         add(layers, BorderLayout.CENTER);
     }
 
@@ -157,10 +160,13 @@ public final class GamePanel extends JPanel {
         private final CertificateScroll scroll;
         private final StealPicker stealPicker;
         private final DuelWindow duelWindow;
+        private final FullScreenReveal reveal;
         private boolean placed;
 
         FloatLayout(JPanel board, FloatingChat chat, OwnedArtworksWindow ownedWindow, InfoPanel info,
-                CertificateScroll scroll, StealPicker stealPicker, DuelWindow duelWindow) {
+                CertificateScroll scroll, StealPicker stealPicker, DuelWindow duelWindow,
+                FullScreenReveal reveal) {
+            this.reveal = reveal;
             this.stealPicker = stealPicker;
             this.duelWindow = duelWindow;
             this.board = board;
@@ -175,6 +181,7 @@ public final class GamePanel extends JPanel {
             int w = parent.getWidth();
             int h = parent.getHeight();
             board.setBounds(0, 0, w, h);
+            reveal.setBounds(0, 0, w, h);
             Dimension size = chat.getPreferredSize();
             if (!placed && w > 0 && h > 0) {
                 chat.setBounds(14, h - size.height - 10, size.width, size.height);
@@ -313,6 +320,7 @@ public final class GamePanel extends JPanel {
             List<liarauction.common.Avatar> characters) {
         this.myName = myName;
         currentRound = 0;
+        reveal.clear();
         stageCards.show(stageContent, "auction");
         this.players.startGame(myName, players, characters);
         resultPlayers.clear();
@@ -354,6 +362,7 @@ public final class GamePanel extends JPanel {
 
     public void stop() {
         status.stop();
+        reveal.clear();
     }
 
     /** {@code GAME_START} 이후 받는 메시지 처리 */
@@ -370,6 +379,7 @@ public final class GamePanel extends JPanel {
                     roundArtworks.put(currentRound, new String[] {msg.arg(1), msg.arg(2)});
                     currentTitle = msg.arg(1);
                     scroll.close();
+                    reveal.startReveal();
                     info.addLine("--- 라운드 " + msg.arg(0) + " ---");
                 }
                 case Protocol.PHASE -> {

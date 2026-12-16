@@ -9,36 +9,18 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Objects;
-import java.util.function.LongSupplier;
 import javax.imageio.ImageIO;
 import javax.swing.JPanel;
-import javax.swing.Timer;
 import liarauction.common.ArtworkCatalog;
 import liarauction.common.PixelDrawing;
 
 /** 작품의 공개 이미지. 등급과 실제 가치는 사용하지 않는다. */
 final class ArtworkCanvas extends JPanel {
-    private static final long REVEAL_NANOS = 1_200_000_000L;
     private static final BufferedImage[] ARTWORK_IMAGES = loadArtworkImages();
     private int artworkIndex = -1;
     private PixelDrawing playerDrawing;
-    private final LongSupplier nanoTime;
-    private final Timer revealTimer;
-    private long revealStarted;
 
     ArtworkCanvas() {
-        this(System::nanoTime);
-    }
-
-    ArtworkCanvas(LongSupplier nanoTime) {
-        this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
-        revealTimer = new Timer(40, null);
-        revealTimer.addActionListener(event -> {
-            if (this.nanoTime.getAsLong() - revealStarted >= REVEAL_NANOS) {
-                revealTimer.stop();
-            }
-            repaint();
-        });
         setOpaque(false);
         setPreferredSize(new Dimension(200, 150));
     }
@@ -46,27 +28,16 @@ final class ArtworkCanvas extends JPanel {
     void showArtwork(String title, String artist) {
         playerDrawing = null;
         artworkIndex = indexOf(title, artist);
-        startReveal(artworkIndex >= 0);
+        repaint();
     }
 
     void showDrawing(PixelDrawing drawing) {
         playerDrawing = Objects.requireNonNull(drawing, "drawing");
         artworkIndex = -1;
-        startReveal(true);
-    }
-
-    private void startReveal(boolean hasArtwork) {
-        revealStarted = nanoTime.getAsLong();
-        if (hasArtwork) {
-            revealTimer.restart();
-        } else {
-            revealTimer.stop();
-        }
         repaint();
     }
 
     void clear() {
-        revealTimer.stop();
         artworkIndex = -1;
         playerDrawing = null;
         repaint();
@@ -86,14 +57,6 @@ final class ArtworkCanvas extends JPanel {
             g.translate((getWidth() - width) / 2, (getHeight() - height) / 2);
             g.scale(width / 240.0, height / 180.0);
             paintPicture(g, artworkIndex, playerDrawing);
-            long elapsed = Math.max(0, nanoTime.getAsLong() - revealStarted);
-            int coverHeight = (int) (180 * Math.max(0.0, 1.0 - (double) elapsed / REVEAL_NANOS));
-            if (coverHeight > 0) {
-                g.setColor(new Color(0xF5F2E9));
-                g.fillRect(0, 0, 240, coverHeight);
-                g.setColor(new Color(0xCDC7B9));
-                g.drawLine(0, coverHeight - 1, 240, coverHeight - 1);
-            }
         } finally {
             g.dispose();
         }
