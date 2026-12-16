@@ -103,4 +103,30 @@ class GamePanelTest {
             assertEquals(List.of(), window.owned(), "새 게임이면 비움");
         });
     }
+
+    @Test
+    void certificateUnrollsAScrollOnlyForMe() throws Exception {
+        List<Message> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            GamePanel game = new GamePanel(sent::add);
+            game.startGame("권이건", List.of("권이건", "주성진"), 1000, 8);
+            game.handle(Message.of(Protocol.START_ROUND, 1, "달빛 아래 항구", "서하린", 100));
+            game.handle(Message.of(Protocol.ITEMS, 1, 1));
+            game.handle(Message.of(Protocol.PHASE, "REVEAL", 10));
+            assertTrue(game.info().certificateButton().isEnabled());
+            game.info().certificateButton().doClick();
+            assertEquals(Message.of(Protocol.REQ_USE_ITEM, "CERTIFICATE"), sent.get(sent.size() - 1));
+
+            assertFalse(game.certificateScroll().isVisible());
+            game.handle(Message.of(Protocol.ITEM_RESULT, "CERTIFICATE", "감정 결과: 진품"));
+            assertTrue(game.certificateScroll().isVisible(), "감정서는 두루마리로");
+            assertEquals("감정 결과: 진품", game.certificateScroll().text());
+            game.handle(Message.of(Protocol.ITEMS, 0, 1));
+            assertFalse(game.info().certificateButton().isEnabled(), "다 쓰면 못 누름");
+
+            game.handle(Message.of(Protocol.ITEM_RESULT, "JAMMER", "다음 라운드에"));
+            game.handle(Message.of(Protocol.START_ROUND, 2, "비 내리는 거리", "정이안", 100));
+            assertFalse(game.certificateScroll().isVisible(), "다음 라운드면 닫힘");
+        });
+    }
 }
