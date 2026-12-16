@@ -63,13 +63,19 @@ public final class GamePanel extends JPanel {
     private int currentRound;
     /** 게임이 끝난 뒤 보이는 막대: 결과 다시 보기, 대기실로, 방 나가기 (#78) */
     private final EndBar endBar;
+    /** 경매장 안 작품·경매사·참가자 자리 (#76). 배경은 이 패널이 창 전체에 그림 */
+    private final HallScene scene;
+    /** 입찰 버튼 (소문·아이템 판 안, 아이템 함 위) */
+    private final JPanel bidBox;
 
     public GamePanel(Consumer<Message> sender) {
         super(new BorderLayout());
-        Theme.clear(this);
+        // 배경을 직접 그린다: 경매사가 카펫 위에 서도록 벽과 카펫의 경계를 경매사 연단 높이에 맞춤 (#76)
+        setOpaque(true);
+        setBackground(Theme.WALL);
         auction = new AuctionPanel(sender);
         drawing = new DrawingPanel(sender);
-        stageContent.add(auction, "auction");
+        stageContent.add(centered(auction), "auction");
         stageContent.add(drawing, "drawing");
         info = new InfoPanel(sender);
         info.setOwnedAction(ownedWindow::toggle);
@@ -78,17 +84,44 @@ public final class GamePanel extends JPanel {
 
         endBar = new EndBar(sender, this::toggleResult);
         JPanel board = Theme.clear(new JPanel(new BorderLayout(10, 10)));
-        board.setBorder(javax.swing.BorderFactory.createEmptyBorder(64, 14, 58, 14));
+        board.setBorder(javax.swing.BorderFactory.createEmptyBorder(HallScene.VALANCE + 8, 18, 58, 18));
         JPanel north = Theme.clear(new JPanel(new BorderLayout(0, 6)));
         north.add(status, BorderLayout.NORTH);
         north.add(endBar, BorderLayout.SOUTH);
         board.add(north, BorderLayout.NORTH);
-        // 가운데: 위에는 진행자, 아래에는 경매 작품 카드
-        JPanel stage = Theme.clear(new JPanel(new BorderLayout(0, 8)));
-        stage.add(host, BorderLayout.NORTH);
-        stage.add(stageContent, BorderLayout.CENTER);
-        stage.add(players, BorderLayout.SOUTH);
-        board.add(stage, BorderLayout.CENTER);
+        // 가운데는 경매장 장면만 (#76): 작품(쉬는 시간엔 그림판, 끝나면 결과), 작품 옆 연단의 경매사,
+        // 앞쪽 바닥에 경매사를 바라보는 참가자. 입찰 버튼은 오른쪽 소문·아이템 창 밑으로
+        scene = new HallScene(stageContent, host, players);
+        scene.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                repaint();
+            }
+
+            @Override
+            public void componentMoved(java.awt.event.ComponentEvent e) {
+                repaint();
+            }
+        });
+        board.add(scene, BorderLayout.CENTER);
+        JPanel bidBar = auction.bidBar();
+        bidBar.setLayout(new java.awt.GridLayout(1, 0, 6, 0));
+        for (java.awt.Component c : bidBar.getComponents()) {
+            if (c instanceof javax.swing.JButton button) {
+                // 좁은 판 안에서도 "+100"이 잘리지 않게
+                button.setMargin(new java.awt.Insets(6, 2, 6, 2));
+                button.setBorder(javax.swing.BorderFactory.createEmptyBorder(8, 2, 8, 2));
+            }
+        }
+        // 입찰 버튼은 소문·아이템 판 안, 아이템 함 바로 위
+        bidBox = Theme.clear(new JPanel(new BorderLayout()));
+        bidBox.setBorder(Theme.goldBorder("입찰"));
+        // 상태줄·소문·아이템·결과 막대도 칸으로 나누지 않고 경매장 안에 떠 있는 판으로
+        Theme.glass(status, null);
+        Theme.glass(info, "소문 및 아이템 (나만 보임)");
+        Theme.glass(endBar, null);
+        bidBox.add(bidBar, BorderLayout.CENTER);
+        info.setBidBar(bidBox);
         board.add(info, BorderLayout.EAST);
 
         // 아래층에 게임 화면, 위층에 떠 있는 채팅창
@@ -161,6 +194,76 @@ public final class GamePanel extends JPanel {
         }
     }
 
+    /**
+     * 작품 카드는 벽 가운데 액자처럼: 너비를 그림 비율(4:3) + 글자 칸만큼으로 줄여 가운데에 둔다 (#76).
+     * 넓은 창에서 액자가 옆으로만 길어져 그림이 작아 보이지 않게.
+     */
+    private static JPanel centered(JPanel auction) {
+        JPanel holder = Theme.clear(new JPanel(null));
+        holder.setLayout(new LayoutManager() {
+            @Override
+            public void layoutContainer(Container parent) {
+                int w = parent.getWidth();
+                int h = parent.getHeight();
+                int ideal = (int) ((h - 70) * 4 / 3.0) + AuctionPanel.DETAILS_WIDTH + 70;
+                int width = Math.max(Math.min(w, 560), Math.min(w, ideal));
+                auction.setBounds((w - width) / 2, 0, width, h);
+            }
+
+            @Override
+            public Dimension preferredLayoutSize(Container parent) {
+                return auction.getPreferredSize();
+            }
+
+            @Override
+            public Dimension minimumLayoutSize(Container parent) {
+                return auction.getMinimumSize();
+            }
+
+            @Override
+            public void addLayoutComponent(String name, java.awt.Component comp) {
+            }
+
+            @Override
+            public void removeLayoutComponent(java.awt.Component comp) {
+            }
+        });
+        holder.add(auction);
+        return holder;
+    }
+
+    private java.awt.image.BufferedImage hallCache;
+    private java.awt.Rectangle hallSceneAt;
+
+    /** 창 전체가 하나의 경매장 (#76): 작품·경매사 자리에 맞춰 통로·조명·차단봉을 그림 */
+    @Override
+    protected void paintComponent(java.awt.Graphics g) {
+        int w = getWidth();
+        int h = getHeight();
+        if (w <= 0 || h <= 0) {
+            return;
+        }
+        java.awt.Rectangle at = scene.getParent() == null || scene.getWidth() <= 0
+                ? new java.awt.Rectangle(0, 0, w, h)
+                : javax.swing.SwingUtilities.convertRectangle(scene.getParent(), scene.getBounds(), this);
+        if (hallCache == null || hallCache.getWidth() != w || hallCache.getHeight() != h || !at.equals(hallSceneAt)) {
+            hallCache = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D g2 = hallCache.createGraphics();
+            HallScene.paintScene(g2, w, h, at);
+            g2.dispose();
+            hallSceneAt = at;
+        }
+        g.drawImage(hallCache, 0, 0, null);
+    }
+
+    /** 그림판·결과처럼 장면 전체를 쓸 때는 경매사·자리·입찰 버튼을 숨긴다 */
+    private void setFullStage(boolean full) {
+        scene.setFull(full);
+        bidBox.setVisible(!full);
+        revalidate();
+        repaint();
+    }
+
     /** 떠 있는 채팅창 (테스트·미리보기용) */
     FloatingChat floatingChat() {
         return floatingChat;
@@ -180,6 +283,7 @@ public final class GamePanel extends JPanel {
             resultBoard = null;
         }
         showingResult = false;
+        setFullStage(false);
         endBar.setVisible(false);
         auction.clear();
         floatingChat.reset();
@@ -228,8 +332,10 @@ public final class GamePanel extends JPanel {
                         if (phase == Phase.BREAK_TIME) {
                             drawing.beginDrawing();
                             stageCards.show(stageContent, "drawing");
+                            setFullStage(true);
                         } else if (phase == Phase.REVEAL) {
                             stageCards.show(stageContent, "auction");
+                            setFullStage(false);
                         } else if (phase == Phase.NEGOTIATION) {
                             floatingChat.expand();
                         } else if (phase == Phase.AUCTION) {
@@ -334,6 +440,7 @@ public final class GamePanel extends JPanel {
         }
         showingResult = show;
         stageCards.show(stageContent, show ? "result" : "auction");
+        setFullStage(show);
         endBar.resultButton.setText(show ? "경매장 보기" : "결과 보기");
     }
 

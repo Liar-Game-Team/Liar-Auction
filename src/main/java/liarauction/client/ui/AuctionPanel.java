@@ -31,6 +31,8 @@ public final class AuctionPanel extends JPanel {
     private final JLabel noticeLabel = new JLabel(" ", SwingConstants.CENTER);
     private final ArtworkCanvas artworkCanvas = new ArtworkCanvas();
     private final Map<Integer, JButton> bidButtons = new LinkedHashMap<>();
+    /** 입찰 버튼 줄 (게임 화면에서는 경매장 장면 밖, 아래에 둔다) */
+    private final JPanel buttons;
     /** 작품 정보 글자 칸 너비 */
     static final int DETAILS_WIDTH = 280;
 
@@ -51,12 +53,10 @@ public final class AuctionPanel extends JPanel {
         noticeLabel.setForeground(Theme.GOLD_LIGHT);
         noticeLabel.setFont(Theme.BOLD.deriveFont(16f));
 
-        JPanel card = new JPanel(new BorderLayout(12, 0));
-        card.setBackground(Theme.CARD);
-        card.setBorder(Theme.frameBorder());
+        // 경매장 벽에 걸린 모습 (#76): 금박 액자는 그림에만 두르고, 글자는 벽 위에 바로 (어두운 판 없이)
+        JPanel card = Theme.clear(new JPanel(new BorderLayout(18, 0)));
         // 그림이 글자에 밀려 작아지지 않게, 글자는 그림 오른쪽에 둔다
-        JPanel details = new JPanel(new GridLayout(6, 1, 4, 4));
-        details.setBackground(Theme.CARD);
+        JPanel details = Theme.clear(new JPanel(new GridLayout(6, 1, 4, 4)));
         details.setPreferredSize(new java.awt.Dimension(DETAILS_WIDTH, 0));
         details.add(titleLabel);
         details.add(artistLabel);
@@ -64,11 +64,11 @@ public final class AuctionPanel extends JPanel {
         details.add(bidderLabel);
         details.add(timeLabel);
         details.add(noticeLabel);
-        card.add(artworkCanvas, BorderLayout.CENTER);
+        card.add(framed(artworkCanvas), BorderLayout.CENTER);
         card.add(details, BorderLayout.EAST);
         add(card, BorderLayout.CENTER);
 
-        JPanel buttons = Theme.clear(new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 6)));
+        buttons = Theme.clear(new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 6)));
         for (int inc : GameConfig.BID_INCREMENTS) {
             JButton b = new JButton("+" + inc);
             b.addActionListener(e -> sender.accept(Message.of(Protocol.REQ_BID, inc)));
@@ -117,6 +117,58 @@ public final class AuctionPanel extends JPanel {
 
     private static String escape(String s) {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    /** 입찰 버튼 줄. 게임 화면이 장면 아래로 옮겨 붙인다 (#76) */
+    JPanel bidBar() {
+        return buttons;
+    }
+
+    /** 그림 비율(4:3)에 딱 맞는 금박 액자, 남는 자리 가운데에 */
+    private static JPanel framed(ArtworkCanvas canvas) {
+        JPanel frame = new JPanel(new BorderLayout());
+        frame.setBackground(Theme.CARD);
+        frame.setBorder(javax.swing.BorderFactory.createCompoundBorder(
+                javax.swing.BorderFactory.createLineBorder(Theme.GOLD_DIM, 2),
+                javax.swing.BorderFactory.createCompoundBorder(
+                        javax.swing.BorderFactory.createLineBorder(Theme.GOLD, 4),
+                        javax.swing.BorderFactory.createLineBorder(Theme.GOLD_DIM, 1))));
+        frame.add(canvas, BorderLayout.CENTER);
+        JPanel holder = Theme.clear(new JPanel(null));
+        holder.setLayout(new java.awt.LayoutManager() {
+            @Override
+            public void layoutContainer(java.awt.Container parent) {
+                java.awt.Insets in = frame.getInsets();
+                int extraW = in.left + in.right;
+                int extraH = in.top + in.bottom;
+                int w = parent.getWidth() - extraW;
+                int h = parent.getHeight() - extraH;
+                int pw = Math.max(0, Math.min(w, h * 4 / 3));
+                int ph = pw * 3 / 4;
+                frame.setBounds((parent.getWidth() - pw - extraW) / 2, (parent.getHeight() - ph - extraH) / 2,
+                        pw + extraW, ph + extraH);
+            }
+
+            @Override
+            public java.awt.Dimension preferredLayoutSize(java.awt.Container parent) {
+                return new java.awt.Dimension(320, 240);
+            }
+
+            @Override
+            public java.awt.Dimension minimumLayoutSize(java.awt.Container parent) {
+                return new java.awt.Dimension(120, 90);
+            }
+
+            @Override
+            public void addLayoutComponent(String name, java.awt.Component comp) {
+            }
+
+            @Override
+            public void removeLayoutComponent(java.awt.Component comp) {
+            }
+        });
+        holder.add(frame);
+        return holder;
     }
 
     /** 작품 그림 칸 (테스트용) */
