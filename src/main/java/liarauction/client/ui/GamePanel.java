@@ -48,6 +48,8 @@ public final class GamePanel extends JPanel {
     private final List<ResultDialog.ArtworkRow> resultArtworks = new ArrayList<>();
     private String myName = "";
     private int currentRound;
+    /** 게임이 끝난 뒤 보이는 막대: 결과 다시 보기, 대기실로, 방 나가기 (#78) */
+    private final EndBar endBar;
 
     public GamePanel(Consumer<Message> sender) {
         super(new BorderLayout());
@@ -60,9 +62,13 @@ public final class GamePanel extends JPanel {
         floatingChat = new FloatingChat(sender);
         chat = floatingChat.chat();
 
+        endBar = new EndBar(sender, this::showResult);
         JPanel board = Theme.clear(new JPanel(new BorderLayout(10, 10)));
         board.setBorder(javax.swing.BorderFactory.createEmptyBorder(64, 14, 58, 14));
-        board.add(status, BorderLayout.NORTH);
+        JPanel north = Theme.clear(new JPanel(new BorderLayout(0, 6)));
+        north.add(status, BorderLayout.NORTH);
+        north.add(endBar, BorderLayout.SOUTH);
+        board.add(north, BorderLayout.NORTH);
         // 가운데: 위에는 진행자, 아래에는 경매 작품 카드
         JPanel stage = Theme.clear(new JPanel(new BorderLayout(0, 8)));
         stage.add(host, BorderLayout.NORTH);
@@ -136,6 +142,8 @@ public final class GamePanel extends JPanel {
         this.players.startGame(myName, players);
         resultPlayers.clear();
         resultArtworks.clear();
+        lastResult = null;
+        endBar.setVisible(false);
         auction.clear();
         floatingChat.reset();
         chat.setMyName(myName);
@@ -224,8 +232,15 @@ public final class GamePanel extends JPanel {
                 case Protocol.RESULT_ARTWORK -> resultArtworks.add(ResultDialog.ArtworkRow.from(msg));
                 case Protocol.GAME_OVER -> {
                     status.stop();
-                    chat.addSystem("게임 종료, " + ResultDialog.winnerText(resultPlayers));
+                    status.setPhase(Phase.GAME_OVER, 0);
+                    auction.setAuctionPhase(Phase.GAME_OVER, 0);
+                    chat.addSystem("게임 종료, " + ResultDialog.winnerText(resultPlayers)
+                            + ". 결과를 보고 채팅할 수 있습니다. 다시 하려면 '대기실로'를 누르세요");
                     info.addLine(msg.arg(1));
+                    lastResult = new Result(List.copyOf(resultPlayers), List.copyOf(resultArtworks));
+                    resultPlayers.clear();
+                    resultArtworks.clear();
+                    endBar.show(ResultDialog.winnerText(lastResult.players()));
                     showResult();
                 }
                 case Protocol.ERROR -> chat.addSystem("오류: " + msg.arg(0));
@@ -236,12 +251,65 @@ public final class GamePanel extends JPanel {
         }
     }
 
-    /** 결과 창 (모달 아님). 방 화면으로 돌아가도 그대로 볼 수 있다 */
+    /** 지난 게임 결과 (결과 창을 다시 열 때) */
+    private record Result(List<ResultDialog.PlayerRow> players, List<ResultDialog.ArtworkRow> artworks) {
+    }
+
+    private Result lastResult;
+
+    /** 결과 창 (모달 아님). 경매장에 남아 채팅하면서 볼 수 있다 */
     private void showResult() {
+        if (lastResult == null || !isShowing()) {
+            return;
+        }
         ResultDialog dialog = new ResultDialog(SwingUtilities.getWindowAncestor(this), myName,
-                List.copyOf(resultPlayers), List.copyOf(resultArtworks));
-        resultPlayers.clear();
-        resultArtworks.clear();
+                lastResult.players(), lastResult.artworks());
         dialog.setVisible(true);
+    }
+
+    /** 게임 종료 막대 (테스트용) */
+    EndBar endBar() {
+        return endBar;
+    }
+
+    /**
+     * 게임이 끝난 뒤 위쪽에 나오는 막대 (#78). 결과를 보고 채팅하다가 원할 때 대기실로 가거나 방을 나간다.
+     */
+    static final class EndBar extends JPanel {
+        private final javax.swing.JLabel label = new javax.swing.JLabel(" ");
+        final javax.swing.JButton resultButton = new javax.swing.JButton("결과 보기");
+        final javax.swing.JButton returnButton = new javax.swing.JButton("대기실로");
+        final javax.swing.JButton leaveButton = new javax.swing.JButton("방 나가기");
+
+        EndBar(Consumer<Message> sender, Runnable showResult) {
+            super(new BorderLayout(12, 0));
+            Theme.card(this, null);
+            label.setFont(Theme.TITLE.deriveFont(20f));
+            label.setForeground(Theme.GOLD_LIGHT);
+            resultButton.addActionListener(e -> showResult.run());
+            returnButton.addActionListener(e -> {
+                returnButton.setEnabled(false);
+                sender.accept(Message.of(Protocol.REQ_RETURN_ROOM));
+            });
+            leaveButton.addActionListener(e -> {
+                leaveButton.setEnabled(false);
+                sender.accept(Message.of(Protocol.REQ_LEAVE_ROOM));
+            });
+            JPanel buttons = Theme.clear(new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 8, 0)));
+            buttons.add(resultButton);
+            buttons.add(returnButton);
+            buttons.add(leaveButton);
+            add(label, BorderLayout.CENTER);
+            add(buttons, BorderLayout.EAST);
+            setVisible(false);
+        }
+
+        void show(String winnerText) {
+            label.setText("게임 종료 · " + winnerText);
+            returnButton.setEnabled(true);
+            leaveButton.setEnabled(true);
+            setVisible(true);
+            revalidate();
+        }
     }
 }

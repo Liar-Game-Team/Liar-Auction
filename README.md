@@ -76,7 +76,8 @@
 | `REQ_QUICK_JOIN` | - | 자리가 남은 대기 중 공개방에 바로 들어가기 |
 | `REQ_LEAVE_ROOM` | - | 방 나가기, 방 목록으로 |
 | `REQ_READY` | `true / false` | 방에서 준비 / 준비 취소 (방장은 필요 없음) |
-| `REQ_START` | - | 게임 시작 (방장만, 2명 이상이고 나머지가 모두 준비했을 때) |
+| `REQ_START` | - | 게임 시작 (방장만, 2명 이상이고 나머지가 모두 준비했고 결과를 보는 사람이 없을 때) |
+| `REQ_RETURN_ROOM` | - | 게임이 끝난 뒤 경매장에서 결과를 보다가 같은 방 대기실로 돌아가기 |
 | `REQ_DRAWING` | `pixels` | 브레이크타임에 16×16 그림 제출 (`0`~`6` 숫자 256개, 0은 빈 칸) |
 | `REQ_DRAWING_VOTE` | `artist` | 제출된 작품에 투표 (자신의 그림에도 투표 가능, 다시 누르면 변경) |
 
@@ -88,7 +89,7 @@
 | `ROOM_LIST` | `rooms` | 방 목록 (방 목록 화면에 있는 사람에게). 방마다 `id,name,count,maxPlayers,locked,playing`, 방과 방은 `;`로 구분 |
 | `ROOM_JOINED` | `roomId\|name\|maxPlayers\|locked` | 방에 들어감 (만들기·들어가기·빠른 입장) |
 | `ROOM_LEFT` | - | 방에서 나와 방 목록으로 |
-| `ROOM_STATE` | `host\|players\|readyPlayers` | 방 대기 상태. 입장·퇴장·준비가 바뀔 때, 게임이 끝나 돌아올 때 전송. `players`·`readyPlayers`는 입장 순서대로 쉼표로 이은 닉네임 |
+| `ROOM_STATE` | `host\|players\|readyPlayers\|viewingResults` | 방 대기 상태. 입장·퇴장·준비가 바뀔 때, 게임이 끝나고 "대기실로"를 누를 때 전송 (아직 결과를 보는 사람에게는 보내지 않음). 목록은 입장 순서대로 쉼표로 이은 닉네임, `viewingResults`는 아직 경매장에서 결과를 보는 사람 |
 | `GAME_START` | `players\|startCash\|totalRounds` | 게임 시작 (`players`는 쉼표로 이은 닉네임, `totalRounds`는 인원별 8 / 10 / 12) |
 | `BROADCAST_CHAT` | `sender\|message` | 전체 채팅 브로드캐스트 |
 | `START_ROUND` | `roundNum\|title\|artist\|startPrice` | 라운드 시작 및 작품 정보 공개 |
@@ -108,7 +109,7 @@
 | `PLAYER_LEFT` | `nickname` | 게임 중 플레이어 접속 끊김 (2명 이상 남으면 계속, 2명 미만이면 `ROOM_STATE`로 방 대기 상태 복귀) |
 | `RESULT_PLAYER` | `rank\|nickname\|cash\|artworkValue\|artworkCount\|bonus\|total\|mission\|missionSuccess` | 최종 순위 한 줄 (점수 높은 순, 같은 점수는 같은 순위) |
 | `RESULT_ARTWORK` | `round\|title\|artist\|grade\|value\|owner` | 작품 진위 공개 한 줄 (유찰이면 `owner`=`유찰`) |
-| `GAME_OVER` | `winner\|details` | 결과 줄을 모두 보낸 뒤 최종 결과 (1등이 여러 명이면 `winner`=`DRAW`), 클라이언트는 결과 창을 띄움 |
+| `GAME_OVER` | `winner\|details` | 결과 줄을 모두 보낸 뒤 최종 결과 (1등이 여러 명이면 `winner`=`DRAW`). 클라이언트는 결과를 보여 주고 경매장에 남아 채팅 가능, `REQ_RETURN_ROOM`(대기실로) 또는 `REQ_LEAVE_ROOM`(방 나가기)으로 나감 |
 | `ERROR` | `reason` | 잘못된 요청 (형식 오류, 지금 단계에서 할 수 없는 요청 등) |
 
 ---

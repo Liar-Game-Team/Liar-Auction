@@ -85,8 +85,17 @@ public final class RoomPanel extends JPanel {
         startButton.setVisible(false);
     }
 
-    /** {@code ROOM_STATE|host|players|readyPlayers} */
+    /** 지난 게임 결과를 보고 있는 사람이 없을 때 */
     public void update(String myName, String host, List<String> players, List<String> readyPlayers) {
+        update(myName, host, players, readyPlayers, List.of());
+    }
+
+    /**
+     * {@code ROOM_STATE|host|players|readyPlayers|viewingResults}.
+     * viewingResults는 게임이 끝난 뒤 아직 경매장에서 결과를 보고 있는 사람 (#78)
+     */
+    public void update(String myName, String host, List<String> players, List<String> readyPlayers,
+            List<String> viewingResults) {
         amHost = myName.equals(host);
         amReady = readyPlayers.contains(myName);
 
@@ -96,10 +105,12 @@ public final class RoomPanel extends JPanel {
         for (String name : players) {
             boolean isHost = name.equals(host);
             boolean isReady = readyPlayers.contains(name);
-            if (!isHost && !isReady) {
+            boolean viewing = viewingResults.contains(name);
+            if ((!isHost && !isReady) || viewing) {
                 notReady++;
             }
-            String status = isHost ? "방장" : (isReady ? "준비 완료" : "대기 중");
+            String status = viewing ? (isHost ? "방장 · " : "") + "결과 보는 중"
+                    : isHost ? "방장" : (isReady ? "준비 완료" : "대기 중");
             playerModel.addElement(name + (name.equals(myName) ? " (나)" : "") + "  -  " + status);
         }
 
@@ -111,6 +122,8 @@ public final class RoomPanel extends JPanel {
 
         if (!enough) {
             hintLabel.setText(GameConfig.MIN_PLAYERS + "명 이상 모이면 시작할 수 있습니다");
+        } else if (!viewingResults.isEmpty()) {
+            hintLabel.setText("지난 게임 결과를 보고 있는 사람이 돌아오면 시작할 수 있습니다");
         } else if (notReady > 0) {
             hintLabel.setText(amHost
                     ? "모두 준비하면 시작할 수 있습니다 (" + notReady + "명 대기 중)"
