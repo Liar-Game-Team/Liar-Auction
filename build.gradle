@@ -26,10 +26,12 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
+layout.buildDirectory.set(new File(
+        System.getProperty("java.io.tmpdir"),
+        "gradle-build-${rootProject.name}-${Integer.toHexString(rootProject.projectDir.absolutePath.hashCode())}"))
+
 test {
     useJUnitPlatform()
-    // 기본 경로의 오래된 OneDrive 재분석 지점과 분리해 바이너리 결과를 저장한다.
-    binaryResultsDirectory.set(layout.buildDirectory.dir("test-results-binary/test"))
 }
 
 // 실행: ./gradlew runServer (포트 변경: --args="6000"), ./gradlew runClient
