@@ -46,7 +46,7 @@ final class ArtworkCanvas extends JPanel {
 
     void showArtwork(String title, String artist) {
         playerDrawing = null;
-        artworkIndex = ArtworkCatalog.ENTRIES.indexOf(new ArtworkCatalog.Entry(title, artist));
+        artworkIndex = indexOf(title, artist);
         startReveal(artworkIndex >= 0);
     }
 
@@ -86,29 +86,7 @@ final class ArtworkCanvas extends JPanel {
             int height = width * 3 / 4;
             g.translate((getWidth() - width) / 2, (getHeight() - height) / 2);
             g.scale(width / 240.0, height / 180.0);
-            if (playerDrawing != null) {
-                g.setColor(Theme.WALL);
-                g.fillRect(0, 0, 240, 180);
-                Graphics2D square = (Graphics2D) g.create();
-                try {
-                    // 픽셀 그림은 칸 사이에 이음선이 생기지 않게 안티앨리어싱 없이
-                    square.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
-                    square.translate(30, 0);
-                    PixelCanvas.paintDrawing(square, playerDrawing, 180, 180);
-                } finally {
-                    square.dispose();
-                }
-            } else {
-                g.setColor(SKY[artworkIndex]);
-                g.fillRect(0, 0, 240, 180);
-                if (artworkIndex < 4 || (artworkIndex >= 8 && artworkIndex < 12)) {
-                    paintLandscape(g, artworkIndex);
-                } else if (artworkIndex < 8) {
-                    paintStillLife(g, artworkIndex - 4);
-                } else {
-                    paintAbstract(g, artworkIndex - 12);
-                }
-            }
+            paintPicture(g, artworkIndex, playerDrawing);
             long elapsed = Math.max(0, nanoTime.getAsLong() - revealStarted);
             int coverHeight = (int) (180 * Math.max(0.0, 1.0 - (double) elapsed / REVEAL_NANOS));
             if (coverHeight > 0) {
@@ -120,6 +98,46 @@ final class ArtworkCanvas extends JPanel {
         } finally {
             g.dispose();
         }
+    }
+
+    /**
+     * 작품 그림 한 장을 240×180 좌표에 그린다 (경매 화면, 결과 카드, 보유 작품 창이 같이 쓴다).
+     * 플레이어 그림이면 {@code drawing}, 아니면 {@link ArtworkCatalog#ENTRIES}의 번호 {@code artworkIndex}.
+     */
+    static void paintPicture(Graphics2D g, int artworkIndex, PixelDrawing drawing) {
+        if (drawing == null && (artworkIndex < 0 || artworkIndex >= SKY.length)) {
+            g.setColor(Theme.FIELD);
+            g.fillRect(0, 0, 240, 180);
+            return;
+        }
+        if (drawing != null) {
+            g.setColor(Theme.WALL);
+            g.fillRect(0, 0, 240, 180);
+            Graphics2D square = (Graphics2D) g.create();
+            try {
+                // 픽셀 그림은 칸 사이에 이음선이 생기지 않게 안티앨리어싱 없이
+                square.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+                square.translate(30, 0);
+                PixelCanvas.paintDrawing(square, drawing, 180, 180);
+            } finally {
+                square.dispose();
+            }
+        } else {
+            g.setColor(SKY[artworkIndex]);
+            g.fillRect(0, 0, 240, 180);
+            if (artworkIndex < 4 || (artworkIndex >= 8 && artworkIndex < 12)) {
+                paintLandscape(g, artworkIndex);
+            } else if (artworkIndex < 8) {
+                paintStillLife(g, artworkIndex - 4);
+            } else {
+                paintAbstract(g, artworkIndex - 12);
+            }
+        }
+    }
+
+    /** 목록 작품 번호, 목록에 없으면 -1 */
+    static int indexOf(String title, String artist) {
+        return ArtworkCatalog.ENTRIES.indexOf(new ArtworkCatalog.Entry(title, artist));
     }
 
     private static void paintLandscape(Graphics2D g, int index) {
