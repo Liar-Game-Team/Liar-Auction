@@ -2,12 +2,15 @@ package liarauction.client.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Insets;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.event.MouseEvent;
 import java.util.concurrent.atomic.AtomicReference;
-import javax.swing.JButton;
+import javax.swing.AbstractButton;
+import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import liarauction.common.Message;
 import liarauction.common.PixelDrawing;
@@ -21,6 +24,14 @@ class DrawingPanelTest {
         SwingUtilities.invokeAndWait(() -> {
             DrawingPanel panel = new DrawingPanel(sent::set);
             panel.beginDrawing();
+            AbstractButton eraser = button(panel, "지우개");
+            int iconWidth = eraser.getIcon() == null ? 0
+                    : eraser.getIcon().getIconWidth() + eraser.getIconTextGap();
+            Insets insets = eraser.getInsets();
+            int textWidth = eraser.getFontMetrics(eraser.getFont()).stringWidth("지우개");
+            assertTrue(eraser.getPreferredSize().width >= textWidth + iconWidth
+                    + insets.left + insets.right + 8);
+
             PixelCanvas canvas = find(panel, PixelCanvas.class);
             canvas.setSize(256, 256);
             canvas.dispatchEvent(new MouseEvent(canvas, MouseEvent.MOUSE_PRESSED, 0, 0, 5, 5, 1, false));
@@ -38,15 +49,18 @@ class DrawingPanelTest {
 
             panel.beginVoting(1);
             panel.addCandidate("alice", new PixelDrawing("2" + "0".repeat(255)));
-            button(panel, "alice").doClick();
+            AbstractButton candidate = button(panel, "alice");
+            candidate.doClick();
+            assertTrue(candidate instanceof JToggleButton);
+            assertTrue(((JToggleButton) candidate).isSelected());
             assertEquals(Message.of(Protocol.REQ_DRAWING_VOTE, "alice"), sent.get());
             panel.removeCandidate("alice");
             assertFalse(containsButton(panel, "alice"));
         });
     }
 
-    private static JButton button(Container parent, String text) {
-        JButton result = findButton(parent, text);
+    private static AbstractButton button(Container parent, String text) {
+        AbstractButton result = findButton(parent, text);
         if (result == null) {
             throw new AssertionError("버튼 없음: " + text);
         }
@@ -57,13 +71,13 @@ class DrawingPanelTest {
         return findButton(parent, text) != null;
     }
 
-    private static JButton findButton(Container parent, String text) {
+    private static AbstractButton findButton(Container parent, String text) {
         for (Component component : parent.getComponents()) {
-            if (component instanceof JButton b && b.getText().equals(text)) {
+            if (component instanceof AbstractButton b && b.getText().equals(text)) {
                 return b;
             }
             if (component instanceof Container nested) {
-                JButton result = findButton(nested, text);
+                AbstractButton result = findButton(nested, text);
                 if (result != null) {
                     return result;
                 }
