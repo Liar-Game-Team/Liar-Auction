@@ -150,6 +150,19 @@ public final class AuctionController {
             }
 
             @Override
+            public boolean onBreakTimeFinished() {
+                synchronized (room) {
+                    if (drawingVote != null && drawingVote.submittedCount() > 0) {
+                        return false;
+                    }
+                    selectedDrawing = null;
+                    room.broadcast(Message.of(Protocol.DRAWING_RESULT,
+                            "제출된 그림이 없어 투표를 건너뜁니다."));
+                    return true;
+                }
+            }
+
+            @Override
             public boolean onBreakVotingFinished() {
                 synchronized (room) {
                     DrawingVote.Result result = drawingVote.finishVoting();
@@ -203,6 +216,7 @@ public final class AuctionController {
         }
         drawingVote.submit(player.nickname(), new PixelDrawing(pixels));
         room.sendTo(player.nickname(), Message.of(Protocol.DRAWING_RESULT, "그림을 제출했습니다."));
+        requestBreakVoteWhenEveryoneSubmitted();
     }
 
     /** 방 lock 안에서 호출한다. */
@@ -218,6 +232,20 @@ public final class AuctionController {
     public void onPlayerLeft(String nickname) {
         if (drawingVote != null) {
             drawingVote.removePlayer(nickname);
+            requestBreakVoteWhenEveryoneSubmitted();
+        }
+    }
+
+    private void requestBreakVoteWhenEveryoneSubmitted() {
+        if (room.state().phase() != Phase.BREAK_TIME || drawingVote == null) {
+            return;
+        }
+        int playerCount = room.state().players().size();
+        if (playerCount > 0 && drawingVote.submittedCount() == playerCount) {
+            RoundPhaseTimer timer = roundTimer;
+            if (timer != null) {
+                timer.requestBreakTimeFinish();
+            }
         }
     }
 

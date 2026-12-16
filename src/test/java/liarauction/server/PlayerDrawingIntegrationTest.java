@@ -20,7 +20,7 @@ class PlayerDrawingIntegrationTest {
         AuctionServer server = new AuctionServer(0, new AuctionTiming(
                 Duration.ofMillis(70), Duration.ofMillis(30), Duration.ofMillis(30),
                 Duration.ofMillis(250), Duration.ofMillis(20), Duration.ofMillis(80),
-                Duration.ofMillis(1800), Duration.ofMillis(1000)));
+                Duration.ofSeconds(5), Duration.ofMillis(1000)));
         server.start();
         try (TestClient alice = new TestClient(server.getPort()).login("alice");
              TestClient bob = new TestClient(server.getPort()).login("bob")) {
@@ -37,7 +37,9 @@ class PlayerDrawingIntegrationTest {
             bob.send(Message.of(Protocol.REQ_DRAWING, bobArt));
             assertTrue(alice.readUntil(Protocol.DRAWING_RESULT).arg(0).contains("제출"));
             assertTrue(bob.readUntil(Protocol.DRAWING_RESULT).arg(0).contains("제출"));
+            long voteStarted = System.nanoTime();
             assertEquals(2, alice.readUntil(Protocol.DRAWING_VOTE_START).intArg(0));
+            assertTrue(System.nanoTime() - voteStarted < Duration.ofSeconds(1).toNanos());
             assertEquals(2, bob.readUntil(Protocol.DRAWING_VOTE_START).intArg(0));
             alice.readUntil(Protocol.DRAWING_CANDIDATE);
             alice.readUntil(Protocol.DRAWING_CANDIDATE);
@@ -57,6 +59,30 @@ class PlayerDrawingIntegrationTest {
             GameState game = server.lobby().room(roomId).state();
             assertTrue(Grade.NORMAL.isValidValue(game.deck().get(4).realValue()));
             assertEquals("alice", game.deck().get(4).artist());
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test
+    @Timeout(10)
+    void skipsBreakVoteWhenNobodySubmitsADrawing() throws Exception {
+        AuctionServer server = new AuctionServer(0, new AuctionTiming(
+                Duration.ofMillis(25), Duration.ofMillis(10), Duration.ofMillis(10),
+                Duration.ofMillis(50), Duration.ofMillis(10), Duration.ofMillis(10),
+                Duration.ofSeconds(1), Duration.ofSeconds(2)));
+        server.start();
+        try (TestClient alice = new TestClient(server.getPort()).login("alice");
+             TestClient bob = new TestClient(server.getPort()).login("bob")) {
+            int roomId = alice.createRoom("방");
+            bob.joinRoom(roomId);
+            TestClient.startGame(alice, bob);
+            awaitPhase(alice, Phase.BREAK_TIME);
+
+            long skipStarted = System.nanoTime();
+            assertTrue(alice.readUntil(Protocol.DRAWING_RESULT).arg(0).contains("투표를 건너뜁니다"));
+            assertEquals(5, alice.readUntil(Protocol.START_ROUND).intArg(0));
+            assertTrue(System.nanoTime() - skipStarted < Duration.ofMillis(1700).toNanos());
         } finally {
             server.stop();
         }

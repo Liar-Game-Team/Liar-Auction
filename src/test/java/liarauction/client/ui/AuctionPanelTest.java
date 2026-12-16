@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
-import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -14,7 +13,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.concurrent.atomic.AtomicLong;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
@@ -29,13 +27,11 @@ class AuctionPanelTest {
     @Test
     void catalogArtworksRenderDistinctImagesAndClear() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            AtomicLong time = new AtomicLong();
-            ArtworkCanvas canvas = new ArtworkCanvas(time::get);
+            ArtworkCanvas canvas = new ArtworkCanvas();
             canvas.setSize(240, 180);
             Set<Integer> images = new HashSet<>();
             for (ArtworkCatalog.Entry artwork : ArtworkCatalog.ENTRIES) {
                 canvas.showArtwork(artwork.title(), artwork.artist());
-                time.addAndGet(1_200_000_000L);
                 BufferedImage image = new BufferedImage(240, 180, BufferedImage.TYPE_INT_ARGB);
                 var graphics = image.createGraphics();
                 try {
@@ -58,38 +54,6 @@ class AuctionPanelTest {
             }
             assertEquals(0, cleared.getRGB(120, 90));
         });
-    }
-
-    @Test
-    void clothRevealsArtworkAndRestartsForEachRound() throws Exception {
-        SwingUtilities.invokeAndWait(() -> {
-            AtomicLong time = new AtomicLong();
-            ArtworkCanvas canvas = new ArtworkCanvas(time::get);
-            canvas.setSize(240, 180);
-            var artwork = ArtworkCatalog.ENTRIES.get(0);
-            canvas.showArtwork(artwork.title(), artwork.artist());
-            assertEquals(new Color(0xF5F2E9).getRGB(), pixel(canvas, 20, 20));
-            assertEquals(new Color(0xF5F2E9).getRGB(), pixel(canvas, 20, 160));
-            time.set(600_000_000L);
-            assertEquals(new Color(0xF5F2E9).getRGB(), pixel(canvas, 20, 20));
-            assertTrue(pixel(canvas, 20, 160) != new Color(0xF5F2E9).getRGB());
-            time.set(1_200_000_000L);
-            assertTrue(pixel(canvas, 20, 20) != new Color(0xF5F2E9).getRGB());
-            canvas.showArtwork(artwork.title(), artwork.artist());
-            assertEquals(new Color(0xF5F2E9).getRGB(), pixel(canvas, 20, 160));
-            canvas.clear();
-        });
-    }
-
-    private static int pixel(ArtworkCanvas canvas, int x, int y) {
-        BufferedImage image = new BufferedImage(240, 180, BufferedImage.TYPE_INT_ARGB);
-        var graphics = image.createGraphics();
-        try {
-            canvas.paint(graphics);
-        } finally {
-            graphics.dispose();
-        }
-        return image.getRGB(x, y);
     }
 
     @Test
@@ -128,6 +92,14 @@ class AuctionPanelTest {
             panelRef[0].showRoundEnd("alice", 150);
             assertFalse(bidButton.isEnabled());
         });
+    }
+
+    @Test
+    void translatesBidRejectionCodesToKoreanGuidance() {
+        assertEquals("현금이 부족합니다.", AuctionPanel.bidRejectionText("INSUFFICIENT_CASH"));
+        assertEquals("입찰 금액이 올바르지 않습니다.", AuctionPanel.bidRejectionText("INVALID_INCREMENT"));
+        assertEquals("지금은 입찰할 수 없습니다.", AuctionPanel.bidRejectionText("INVALID_PHASE"));
+        assertEquals("입찰할 수 없습니다.", AuctionPanel.bidRejectionText("UNRECOGNIZED_REASON"));
     }
 
     private static void collectComponents(
