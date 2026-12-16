@@ -105,7 +105,7 @@ public final class ResultBoard extends JPanel {
         }
         highlightRow(rankingTable, players.stream().map(PlayerRow::nickname).toList().indexOf(myName));
 
-        JPanel content = Theme.clear(new JPanel());
+        JPanel content = Theme.clear(new WidthTrackingPanel());
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         JPanel rankingBox = Theme.clear(new JPanel(new BorderLayout()));
         rankingBox.setBorder(Theme.goldBorder("순위"));
@@ -202,6 +202,34 @@ public final class ResultBoard extends JPanel {
         };
         for (int c = 0; c < table.getColumnCount(); c++) {
             table.getColumnModel().getColumn(c).setCellRenderer(renderer);
+        }
+    }
+
+    /** 스크롤 칸 너비에 맞춰 줄어드는 판 (가로 스크롤 없이 표가 잘리지 않게) */
+    private static final class WidthTrackingPanel extends JPanel implements javax.swing.Scrollable {
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(java.awt.Rectangle visible, int orientation, int direction) {
+            return 24;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(java.awt.Rectangle visible, int orientation, int direction) {
+            return visible.height - 24;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
         }
     }
 
