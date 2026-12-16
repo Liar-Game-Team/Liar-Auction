@@ -1,11 +1,9 @@
 package liarauction.client.ui;
 
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
-import java.awt.RenderingHints;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,12 +12,15 @@ import java.util.Set;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
+import liarauction.common.Avatar;
 import liarauction.common.Protocol;
 
 /** 현재 참가자와 공개된 낙찰 결과를 보여준다. */
 final class PlayerGallery extends JPanel {
 
     private final Map<String, Integer> artworkCounts = new LinkedHashMap<>();
+    /** 닉네임 → 캐릭터 (#75) */
+    private final Map<String, Avatar> avatars = new java.util.HashMap<>();
     private final Set<Integer> settledRounds = new HashSet<>();
     private String myName;
 
@@ -29,11 +30,25 @@ final class PlayerGallery extends JPanel {
     }
 
     void startGame(String myName, List<String> players) {
+        startGame(myName, players, List.of());
+    }
+
+    /** characters는 players와 같은 순서 (모자라면 기본 캐릭터) */
+    void startGame(String myName, List<String> players, List<Avatar> characters) {
         this.myName = myName;
         artworkCounts.clear();
         settledRounds.clear();
-        players.forEach(name -> artworkCounts.put(name, 0));
+        avatars.clear();
+        for (int i = 0; i < players.size(); i++) {
+            artworkCounts.put(players.get(i), 0);
+            avatars.put(players.get(i), i < characters.size() ? characters.get(i) : Avatar.defaultFor(i));
+        }
         refresh();
+    }
+
+    /** 캐릭터 (테스트용) */
+    Avatar avatarOf(String nickname) {
+        return avatars.get(nickname);
     }
 
     void roundEnded(int round, String winner) {
@@ -46,6 +61,22 @@ final class PlayerGallery extends JPanel {
         refresh();
     }
 
+    /** 결투로 작품 한 점이 넘어갔을 때 (#50) */
+    void artworkMoved(String from, String to) {
+        if (artworkCounts.containsKey(from)) {
+            artworkCounts.put(from, Math.max(0, artworkCounts.get(from) - 1));
+        }
+        if (artworkCounts.containsKey(to)) {
+            artworkCounts.put(to, artworkCounts.get(to) + 1);
+        }
+        refresh();
+    }
+
+    /** 작품 수 (테스트용) */
+    int artworkCount(String nickname) {
+        return artworkCounts.getOrDefault(nickname, 0);
+    }
+
     void removePlayer(String nickname) {
         artworkCounts.remove(nickname);
         refresh();
@@ -56,7 +87,9 @@ final class PlayerGallery extends JPanel {
         int index = 0;
         for (Map.Entry<String, Integer> entry : artworkCounts.entrySet()) {
             JPanel card = Theme.clear(new JPanel(new java.awt.BorderLayout()));
-            card.add(new AnimalSeat(index++), java.awt.BorderLayout.CENTER);
+            card.add(new AnimalSeat(avatars.getOrDefault(entry.getKey(), Avatar.defaultFor(index))),
+                    java.awt.BorderLayout.CENTER);
+            index++;
             String name = entry.getKey() + (entry.getKey().equals(myName) ? " (나)" : "");
             JLabel label = new JLabel(name + " · 작품 " + entry.getValue() + "점", SwingConstants.CENTER);
             label.setFont(Theme.SMALL);
@@ -68,16 +101,12 @@ final class PlayerGallery extends JPanel {
         repaint();
     }
 
+    /** 경매사와 작품을 바라보는 뒷모습 (#75, #76) */
     private static final class AnimalSeat extends JPanel {
-        private static final Color[] FUR = {
-            new Color(0xBE, 0x92, 0x69), new Color(0xD4, 0xC2, 0xA0),
-            new Color(0x98, 0x89, 0x82), new Color(0xB6, 0x80, 0x57),
-            new Color(0xDF, 0xD4, 0xBF), new Color(0x78, 0x6E, 0x65)
-        };
-        private final Color fur;
+        private final Avatar avatar;
 
-        AnimalSeat(int index) {
-            fur = FUR[index % FUR.length];
+        AnimalSeat(Avatar avatar) {
+            this.avatar = avatar;
             setOpaque(false);
             setPreferredSize(new Dimension(80, 72));
         }
@@ -85,26 +114,8 @@ final class PlayerGallery extends JPanel {
         @Override
         protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
-            Graphics2D g = (Graphics2D) graphics.create();
-            try {
-                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                int x = getWidth() / 2;
-                int y = Math.max(0, (getHeight() - 70) / 2);
-                g.setColor(Theme.GOLD_DIM);
-                g.fillRoundRect(x - 28, y + 34, 56, 35, 10, 10);
-                g.setColor(Theme.CARPET);
-                g.fillRoundRect(x - 24, y + 37, 48, 29, 8, 8);
-                g.setColor(fur);
-                g.fillOval(x - 19, y + 4, 13, 22);
-                g.fillOval(x + 6, y + 4, 13, 22);
-                g.fillOval(x - 17, y + 4, 34, 31);
-                g.setColor(new Color(0x28, 0x2E, 0x39));
-                g.fillRoundRect(x - 21, y + 30, 42, 34, 16, 16);
-                g.setColor(Theme.GOLD_LIGHT);
-                g.fillRect(x - 2, y + 33, 4, 22);
-            } finally {
-                g.dispose();
-            }
+            int size = Math.min(getWidth(), getHeight());
+            AnimalPainter.paint((Graphics2D) graphics, avatar, true, (getWidth() - size) / 2, getHeight() - size, size);
         }
     }
 }

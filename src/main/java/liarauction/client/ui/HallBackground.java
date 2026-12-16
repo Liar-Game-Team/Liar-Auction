@@ -48,8 +48,13 @@ public class HallBackground extends JPanel {
 
     /** 경매장 한 장면을 그린다 (다른 화면에서도 쓸 수 있게 static) */
     static void paintHall(Graphics2D g, int w, int h) {
+        paintHall(g, w, h, (int) (h * 0.80));
+    }
+
+    /** 벽과 카펫의 경계(floorY)를 정해서 그린다. 게임 화면은 경매사가 카펫 위에 서도록 경계를 올린다 (#76) */
+    static void paintHall(Graphics2D g, int w, int h, int floorY) {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        int floorY = (int) (h * 0.80);
+        floorY = Math.max(120, Math.min(h - 20, floorY));
 
         // 벽: 위쪽이 조금 밝은 나무색
         g.setPaint(new GradientPaint(0, 0, Theme.WALL_LIGHT, 0, floorY, Theme.WALL));

@@ -15,6 +15,7 @@ public final class PlayerState {
     private final List<Artwork> artworks = new ArrayList<>();
     private int certificates = GameConfig.START_CERTIFICATES;
     private int jammers = GameConfig.START_JAMMERS;
+    private int steals = GameConfig.START_STEALS;
 
     public PlayerState(String nickname, int startCash) {
         this.nickname = Objects.requireNonNull(nickname, "nickname");
@@ -84,6 +85,7 @@ public final class PlayerState {
         return switch (Objects.requireNonNull(item, "item")) {
             case CERTIFICATE -> certificates;
             case JAMMER -> jammers;
+            case STEAL -> steals;
         };
     }
 
@@ -104,7 +106,23 @@ public final class PlayerState {
                 jammers--;
                 yield true;
             }
+            case STEAL -> {
+                if (steals == 0) {
+                    yield false;
+                }
+                steals--;
+                yield true;
+            }
         };
+    }
+
+    /** 쓴 아이템을 돌려준다 (결투가 상대 때문에 취소됐을 때) */
+    public synchronized void refundItem(Item item) {
+        switch (Objects.requireNonNull(item, "item")) {
+            case CERTIFICATE -> certificates++;
+            case JAMMER -> jammers++;
+            case STEAL -> steals++;
+        }
     }
 
     /** 최종 자산 = 현금 + 보유 작품 실제 가치 합 (서버 전용) */

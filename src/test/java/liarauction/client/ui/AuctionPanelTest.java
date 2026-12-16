@@ -94,6 +94,14 @@ class AuctionPanelTest {
         });
     }
 
+    @Test
+    void translatesBidRejectionCodesToKoreanGuidance() {
+        assertEquals("현금이 부족합니다.", AuctionPanel.bidRejectionText("INSUFFICIENT_CASH"));
+        assertEquals("입찰 금액이 올바르지 않습니다.", AuctionPanel.bidRejectionText("INVALID_INCREMENT"));
+        assertEquals("지금은 입찰할 수 없습니다.", AuctionPanel.bidRejectionText("INVALID_PHASE"));
+        assertEquals("입찰할 수 없습니다.", AuctionPanel.bidRejectionText("UNRECOGNIZED_REASON"));
+    }
+
     private static void collectComponents(
             Container parent, List<JLabel> labels, List<JButton> buttons) {
         for (Component component : parent.getComponents()) {

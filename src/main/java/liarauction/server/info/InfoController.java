@@ -42,6 +42,8 @@ public final class InfoController {
     private final Set<String> jammerUsersForThisRound = new HashSet<>();
     private final Set<String> jammerUsersForNextRound = new HashSet<>();
     private boolean finalized;
+    /** 경매품 뺏기 결투 (#50) */
+    private final DuelManager duels;
 
     public InfoController(GameRoom room) {
         this(room, new InspectionGenerator());
@@ -55,6 +57,17 @@ public final class InfoController {
         this.room = Objects.requireNonNull(room, "room");
         this.inspections = Objects.requireNonNull(inspections, "inspections");
         this.random = Objects.requireNonNull(random, "random");
+        this.duels = new DuelManager(room, random);
+    }
+
+    /** 경매품 뺏기 결투 */
+    public DuelManager duels() {
+        return duels;
+    }
+
+    /** 게임 중 나간 사람이 결투 중이면 그 결투를 취소 */
+    public void onPlayerLeft(String nickname) {
+        duels.onPlayerLeft(nickname);
     }
 
     /** Called after a round starts; jammer use from the previous round targets this round. */
@@ -140,6 +153,9 @@ public final class InfoController {
         if (game.phase() != Phase.REVEAL) {
             throw new IllegalStateException("아이템은 공개 단계에서만 사용할 수 있습니다");
         }
+        if (item == Item.STEAL) {
+            throw new IllegalStateException("뺏기는 상대와 작품을 골라서 씁니다");
+        }
         if (item == Item.JAMMER && game.round() == game.totalRounds()) {
             throw new IllegalStateException("교란 아이템은 마지막 라운드에서 사용할 수 없습니다");
         }
@@ -210,6 +226,7 @@ public final class InfoController {
         if (finalized) {
             return;
         }
+        duels.cancelAll("게임이 끝나 결투가 취소되었습니다");
 
         List<Settlement.PlayerResult> ranking = Settlement.rank(game.players(), this::missionBonus, p -> {
             AssignedMission m = missions.get(p.nickname());
@@ -264,6 +281,7 @@ public final class InfoController {
 
     /** Clears transient state when a player leaves and the room is reset. */
     public void onGameStopped() {
+        duels.cancelAll("게임이 멈춰 결투가 취소되었습니다");
         roundRumors.clear();
         jammerUsersForThisRound.clear();
         jammerUsersForNextRound.clear();
@@ -273,10 +291,15 @@ public final class InfoController {
     }
 
     private void sendItems(PlayerState player) {
-        room.sendTo(player.nickname(), Message.of(
-                Protocol.ITEMS,
+        room.sendTo(player.nickname(), itemsMessage(player));
+    }
+
+    /** {@code ITEMS|certificates|jammers|steals} */
+    static Message itemsMessage(PlayerState player) {
+        return Message.of(Protocol.ITEMS,
                 player.itemCount(Item.CERTIFICATE),
-                player.itemCount(Item.JAMMER)));
+                player.itemCount(Item.JAMMER),
+                player.itemCount(Item.STEAL));
     }
 
     private static void requireCurrentArtwork(GameState game, Artwork artwork) {
