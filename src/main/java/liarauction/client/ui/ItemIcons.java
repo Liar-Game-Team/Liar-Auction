@@ -41,6 +41,20 @@ final class ItemIcons {
         g.drawLine(17, 11, 12, 15);
     });
 
+    /** 뺏기: 엇갈린 두 칼 (결투) */
+    static final Icon STEAL = icon(g -> {
+        g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(new Color(0xD8, 0xD8, 0xDC));
+        g.drawLine(4, 4, 17, 17);
+        g.drawLine(18, 4, 5, 17);
+        g.setColor(Theme.GOLD);
+        g.drawLine(13, 18, 19, 12);
+        g.drawLine(3, 12, 9, 18);
+        g.setColor(Theme.BAD);
+        g.fillOval(17, 16, 4, 4);
+        g.fillOval(1, 16, 4, 4);
+    });
+
     private ItemIcons() {
     }
 

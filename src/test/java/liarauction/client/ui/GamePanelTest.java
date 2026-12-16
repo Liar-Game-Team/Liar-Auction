@@ -111,7 +111,7 @@ class GamePanelTest {
             GamePanel game = new GamePanel(sent::add);
             game.startGame("권이건", List.of("권이건", "주성진"), 1000, 8);
             game.handle(Message.of(Protocol.START_ROUND, 1, "달빛 아래 항구", "서하린", 100));
-            game.handle(Message.of(Protocol.ITEMS, 1, 1));
+            game.handle(Message.of(Protocol.ITEMS, 1, 1, 1));
             game.handle(Message.of(Protocol.PHASE, "REVEAL", 10));
             assertTrue(game.info().certificateButton().isEnabled());
             game.info().certificateButton().doClick();
@@ -121,12 +121,59 @@ class GamePanelTest {
             game.handle(Message.of(Protocol.ITEM_RESULT, "CERTIFICATE", "감정 결과: 진품"));
             assertTrue(game.certificateScroll().isVisible(), "감정서는 두루마리로");
             assertEquals("감정 결과: 진품", game.certificateScroll().text());
-            game.handle(Message.of(Protocol.ITEMS, 0, 1));
+            game.handle(Message.of(Protocol.ITEMS, 0, 1, 1));
             assertFalse(game.info().certificateButton().isEnabled(), "다 쓰면 못 누름");
 
             game.handle(Message.of(Protocol.ITEM_RESULT, "JAMMER", "다음 라운드에"));
             game.handle(Message.of(Protocol.START_ROUND, 2, "비 내리는 거리", "정이안", 100));
             assertFalse(game.certificateScroll().isVisible(), "다음 라운드면 닫힘");
+        });
+    }
+
+    @Test
+    void stealPicksAnOpponentsArtworkAndDuelMovesIt() throws Exception {
+        List<Message> sent = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            GamePanel game = new GamePanel(sent::add);
+            game.startGame("권이건", List.of("권이건", "주성진"), 1000, 8);
+            game.handle(Message.of(Protocol.START_ROUND, 1, "달빛 아래 항구", "서하린", 100));
+            game.handle(Message.of(Protocol.ITEMS, 1, 1, 1));
+            game.handle(Message.of(Protocol.PHASE, "AUCTION", 10));
+            game.handle(Message.of(Protocol.ROUND_END, "주성진", 250));
+            assertTrue(game.info().stealButton().isEnabled(), "뺏기는 아무 때나");
+
+            game.info().stealButton().doClick();
+            assertTrue(game.stealPicker().isVisible());
+            assertEquals(1, game.stealPicker().buttons().size(), "상대가 가진 작품만");
+            game.stealPicker().buttons().get(0).doClick();
+            assertEquals(Message.of(Protocol.REQ_STEAL, "주성진", 1), sent.get(sent.size() - 1));
+
+            game.handle(Message.of(Protocol.DUEL_START, 7, "RPS", "권이건", "주성진", 1, "달빛 아래 항구",
+                    "가위바위보! 하나를 고르세요", "가위,바위,보", 10));
+            assertTrue(game.duelWindow().isVisible());
+            assertFalse(game.info().stealButton().isEnabled(), "결투 중에는 못 씀");
+            game.duelWindow().choiceButtons().get(1).doClick();
+            assertEquals(Message.of(Protocol.REQ_DUEL_ANSWER, 7, 1), sent.get(sent.size() - 1));
+            assertFalse(game.duelWindow().choiceButtons().get(0).isEnabled(), "한 번만 고름");
+
+            game.handle(Message.of(Protocol.DUEL_RESULT, 7, "권이건", "권이건", "주성진", 1, "권이건 바위 : 가위 주성진"));
+            assertTrue(game.duelWindow().status().contains("권이건 바위 : 가위 주성진"), game.duelWindow().status());
+            assertEquals(1, game.gallery().artworkCount("권이건"));
+            assertEquals(0, game.gallery().artworkCount("주성진"));
+            assertEquals(List.of(new OwnedArtworksWindow.Owned(1, "달빛 아래 항구", "서하린", 250, null, true)),
+                    game.ownedWindow().owned(), "뺏어 온 작품이 보유 작품에");
+        });
+    }
+
+    @Test
+    void spectatorsCannotAnswer() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            GamePanel game = new GamePanel(m -> { });
+            game.startGame("민수", List.of("권이건", "주성진", "민수"), 1000, 8);
+            game.handle(Message.of(Protocol.DUEL_START, 3, "MATH", "권이건", "주성진", 1, "달빛 아래 항구",
+                    "12 + 30 = ?", "42,41,52,43", 10));
+            assertTrue(game.duelWindow().isVisible(), "관전");
+            assertFalse(game.duelWindow().choiceButtons().get(0).isEnabled());
         });
     }
 }

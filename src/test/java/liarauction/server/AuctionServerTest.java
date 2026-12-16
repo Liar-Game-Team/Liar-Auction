@@ -395,8 +395,8 @@ class AuctionServerTest {
                     bob.send(Message.of(Protocol.REQ_USE_ITEM, "JAMMER"));
                     assertEquals("CERTIFICATE", alice.readUntil(Protocol.ITEM_RESULT).arg(0));
                     assertEquals("JAMMER", bob.readUntil(Protocol.ITEM_RESULT).arg(0));
-                    assertEquals(Message.of(Protocol.ITEMS, 0, 1), alice.readUntil(Protocol.ITEMS));
-                    assertEquals(Message.of(Protocol.ITEMS, 1, 0), bob.readUntil(Protocol.ITEMS));
+                    assertEquals(Message.of(Protocol.ITEMS, 0, 1, 1), alice.readUntil(Protocol.ITEMS));
+                    assertEquals(Message.of(Protocol.ITEMS, 1, 0, 1), bob.readUntil(Protocol.ITEMS));
                 }
 
                 alice.readUntil(Protocol.RUMOR);

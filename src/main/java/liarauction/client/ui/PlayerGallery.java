@@ -61,6 +61,22 @@ final class PlayerGallery extends JPanel {
         refresh();
     }
 
+    /** 결투로 작품 한 점이 넘어갔을 때 (#50) */
+    void artworkMoved(String from, String to) {
+        if (artworkCounts.containsKey(from)) {
+            artworkCounts.put(from, Math.max(0, artworkCounts.get(from) - 1));
+        }
+        if (artworkCounts.containsKey(to)) {
+            artworkCounts.put(to, artworkCounts.get(to) + 1);
+        }
+        refresh();
+    }
+
+    /** 작품 수 (테스트용) */
+    int artworkCount(String nickname) {
+        return artworkCounts.getOrDefault(nickname, 0);
+    }
+
     void removePlayer(String nickname) {
         artworkCounts.remove(nickname);
         refresh();

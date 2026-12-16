@@ -45,6 +45,10 @@ public final class Protocol {
     public static final String REQ_READY = "REQ_READY";
     /** {@code REQ_START} 방장만, 2명 이상이고 나머지가 모두 준비했을 때 게임 시작 */
     public static final String REQ_START = "REQ_START";
+    /** {@code REQ_STEAL|target|round} 뺏기 아이템: target이 가진 round 라운드 작품을 걸고 결투 신청 (게임 중 아무 때나) */
+    public static final String REQ_STEAL = "REQ_STEAL";
+    /** {@code REQ_DUEL_ANSWER|duelId|choice} 결투 미니게임에서 보기 고르기 (0부터) */
+    public static final String REQ_DUEL_ANSWER = "REQ_DUEL_ANSWER";
     /** {@code REQ_CHARACTER|species|color} 대기실에서 캐릭터 고르기 ({@link Avatar}), 준비 전에만 */
     public static final String REQ_CHARACTER = "REQ_CHARACTER";
     /** {@code REQ_RETURN_ROOM} 게임이 끝난 뒤 경매장에서 결과를 보다가 같은 방 대기실로 돌아가기 */
@@ -89,8 +93,18 @@ public final class Protocol {
     public static final String START_ROUND = "START_ROUND";
     /** {@code PHASE|phaseName|seconds} 단계 전환 ({@link Phase} 이름), 남은 시간 */
     public static final String PHASE = "PHASE";
-    /** {@code ITEMS|certificates|jammers} 아이템 보유 수 */
+    /** {@code ITEMS|certificates|jammers|steals} 아이템 보유 수 */
     public static final String ITEMS = "ITEMS";
+    /**
+     * {@code DUEL_START|duelId|game|attacker|defender|round|title|question|choices|seconds} 결투 문제 (모두에게, 결투하는 두 사람만 고름).
+     * game은 RPS(가위바위보)·MATH(암산)·QUIZ(넌센스 퀴즈), choices는 쉼표로 이은 보기. 가위바위보가 비기면 같은 duelId로 다시 옴
+     */
+    public static final String DUEL_START = "DUEL_START";
+    /**
+     * {@code DUEL_RESULT|duelId|winner|attacker|defender|round|text} 결투 결과 (모두에게).
+     * winner가 attacker면 그 라운드 작품이 attacker에게 넘어감, 취소되면 winner = {@link #NONE}
+     */
+    public static final String DUEL_RESULT = "DUEL_RESULT";
     /** {@code ITEM_RESULT|item|infoText} 개인 아이템 사용 결과 */
     public static final String ITEM_RESULT = "ITEM_RESULT";
     /** {@code MISSION|text} 브레이크타임의 히든 미션, 본인에게만 1인당 1개 */
@@ -151,6 +165,8 @@ public final class Protocol {
             Map.entry(REQ_START, 0),
             Map.entry(REQ_RETURN_ROOM, 0),
             Map.entry(REQ_CHARACTER, 2),
+            Map.entry(REQ_STEAL, 2),
+            Map.entry(REQ_DUEL_ANSWER, 2),
             Map.entry(REQ_DRAWING, 1),
             Map.entry(REQ_DRAWING_VOTE, 1),
             Map.entry(LOGIN_OK, 1),
@@ -163,7 +179,9 @@ public final class Protocol {
             Map.entry(BROADCAST_CHAT, 2),
             Map.entry(START_ROUND, 4),
             Map.entry(PHASE, 2),
-            Map.entry(ITEMS, 2),
+            Map.entry(ITEMS, 3),
+            Map.entry(DUEL_START, 9),
+            Map.entry(DUEL_RESULT, 6),
             Map.entry(ITEM_RESULT, 2),
             Map.entry(RUMOR, 1),
             Map.entry(MISSION, 1),
