@@ -424,7 +424,7 @@ public final class GamePanel extends JPanel {
                     auction.showDrawing(picture);
                 }
                 case Protocol.UPDATE_BID -> auction.updateBid(msg.arg(0), msg.intArg(1));
-                case Protocol.BID_REJECT -> auction.showNotice("입찰 거부: " + msg.arg(0));
+                case Protocol.BID_REJECT -> auction.showBidRejection(msg.arg(0));
                 case Protocol.ROUND_END -> {
                     auction.showRoundEnd(msg.arg(0), msg.intArg(1));
                     sales.put(currentRound, new ResultBoard.Sale(msg.arg(0), msg.intArg(1)));
