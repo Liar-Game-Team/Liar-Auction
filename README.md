@@ -70,13 +70,17 @@
 | `REQ_CHAT` | `message` | 채팅 (방 목록 화면이면 방 목록 채팅, 방 안이면 그 방 채팅) |
 | `REQ_BID` | `increment` | 입찰 요청, 현재가에 더할 금액 (`10` / `50` / `100`) |
 | `REQ_USE_ITEM` | `item` | 공개 단계 아이템 사용 (`CERTIFICATE` / `JAMMER`) |
+| `REQ_STEAL` | `target\|round` | 뺏기 아이템 (1인당 1번, 게임 중 아무 때나): `target`이 가진 `round` 라운드 작품을 걸고 결투 신청 |
+| `REQ_DUEL_ANSWER` | `duelId\|choice` | 결투 미니게임에서 보기 고르기 (0부터, 결투하는 두 사람만, 한 문제에 한 번) |
 | `REQ_ROOM_LIST` | - | 방 목록 다시 받기 (바뀔 때마다 자동으로도 옴) |
 | `REQ_CREATE_ROOM` | `name\|maxPlayers\|password` | 방 만들기 (최대 인원 2~6명, 비밀번호가 빈 문자열이면 공개방), 만든 사람이 방장 |
 | `REQ_JOIN_ROOM` | `roomId\|password` | 방 들어가기 (공개방이면 빈 비밀번호) |
 | `REQ_QUICK_JOIN` | - | 자리가 남은 대기 중 공개방에 바로 들어가기 |
 | `REQ_LEAVE_ROOM` | - | 방 나가기, 방 목록으로 |
 | `REQ_READY` | `true / false` | 방에서 준비 / 준비 취소 (방장은 필요 없음) |
-| `REQ_START` | - | 게임 시작 (방장만, 2명 이상이고 나머지가 모두 준비했을 때) |
+| `REQ_START` | - | 게임 시작 (방장만, 2명 이상이고 나머지가 모두 준비했고 결과를 보는 사람이 없을 때) |
+| `REQ_RETURN_ROOM` | - | 게임이 끝난 뒤 경매장에서 결과를 보다가 같은 방 대기실로 돌아가기 |
+| `REQ_CHARACTER` | `species\|color` | 대기실에서 캐릭터 고르기. `species`는 `BEAR`·`CAT`·`DOG`·`RABBIT`·`FOX`, `color`는 털 색 0~5. 준비한 뒤에는 준비를 풀어야 바꿀 수 있음 |
 | `REQ_DRAWING` | `pixels` | 브레이크타임에 16×16 그림 제출 (`0`~`6` 숫자 256개, 0은 빈 칸) |
 | `REQ_DRAWING_VOTE` | `artist` | 제출된 작품에 투표 (자신의 그림에도 투표 가능, 다시 누르면 변경) |
 
@@ -88,12 +92,14 @@
 | `ROOM_LIST` | `rooms` | 방 목록 (방 목록 화면에 있는 사람에게). 방마다 `id,name,count,maxPlayers,locked,playing`, 방과 방은 `;`로 구분 |
 | `ROOM_JOINED` | `roomId\|name\|maxPlayers\|locked` | 방에 들어감 (만들기·들어가기·빠른 입장) |
 | `ROOM_LEFT` | - | 방에서 나와 방 목록으로 |
-| `ROOM_STATE` | `host\|players\|readyPlayers` | 방 대기 상태. 입장·퇴장·준비가 바뀔 때, 게임이 끝나 돌아올 때 전송. `players`·`readyPlayers`는 입장 순서대로 쉼표로 이은 닉네임 |
-| `GAME_START` | `players\|startCash\|totalRounds` | 게임 시작 (`players`는 쉼표로 이은 닉네임, `totalRounds`는 인원별 8 / 10 / 12) |
+| `ROOM_STATE` | `host\|players\|readyPlayers\|viewingResults\|characters` | 방 대기 상태. 입장·퇴장·준비가 바뀔 때, 게임이 끝나고 "대기실로"를 누를 때 전송 (아직 결과를 보는 사람에게는 보내지 않음). 목록은 입장 순서대로 쉼표로 이은 닉네임, `viewingResults`는 아직 경매장에서 결과를 보는 사람, `characters`는 `players`와 같은 순서의 캐릭터 (`종류:색`, 예: `BEAR:0,CAT:3`, 고르지 않으면 곰 + 남는 색) |
+| `GAME_START` | `players\|startCash\|totalRounds\|characters` | 게임 시작 (`players`는 쉼표로 이은 닉네임, `totalRounds`는 인원별 8 / 10 / 12, `characters`는 같은 순서의 캐릭터) |
 | `BROADCAST_CHAT` | `sender\|message` | 전체 채팅 브로드캐스트 |
 | `START_ROUND` | `roundNum\|title\|artist\|startPrice` | 라운드 시작 및 작품 정보 공개 |
 | `PHASE` | `phaseName\|seconds` | 라운드 단계 전환 및 남은 시간 (서버 타이머 기준, `phaseName`은 `Phase` 이름) |
-| `ITEMS` | `certificates\|jammers` | 아이템 보유 수 (플레이어별 개별 전송) |
+| `ITEMS` | `certificates\|jammers\|steals` | 아이템 보유 수 (플레이어별 개별 전송) |
+| `DUEL_START` | `duelId\|game\|attacker\|defender\|round\|title\|question\|choices\|seconds` | 결투 문제 (모두에게, 결투하는 두 사람만 고름). `game`은 `RPS`(가위바위보)·`MATH`(암산)·`QUIZ`(넌센스 퀴즈), `choices`는 쉼표로 이은 보기. 가위바위보가 비기면 같은 `duelId`로 다시 (3번 비기면 지키는 사람 승) |
+| `DUEL_RESULT` | `duelId\|winner\|attacker\|defender\|round\|text` | 결투 결과 (모두에게). `winner`가 `attacker`면 그 작품이 넘어감, 시간 초과·둘 다 틀림은 지키는 사람 승, 취소면 `winner`=`NONE` |
 | `ITEM_RESULT` | `item\|infoText` | 아이템 사용 결과 (사용자에게만 전송) |
 | `MISSION` | `text` | 히든 미션 (브레이크타임에 1인당 1개, 본인에게만) |
 | `DRAWING_VOTE_START` | `count` | 작품 투표 시작과 후보 수 (동점 재투표 시 다시 전송) |
@@ -108,7 +114,7 @@
 | `PLAYER_LEFT` | `nickname` | 게임 중 플레이어 접속 끊김 (2명 이상 남으면 계속, 2명 미만이면 `ROOM_STATE`로 방 대기 상태 복귀) |
 | `RESULT_PLAYER` | `rank\|nickname\|cash\|artworkValue\|artworkCount\|bonus\|total\|mission\|missionSuccess` | 최종 순위 한 줄 (점수 높은 순, 같은 점수는 같은 순위) |
 | `RESULT_ARTWORK` | `round\|title\|artist\|grade\|value\|owner` | 작품 진위 공개 한 줄 (유찰이면 `owner`=`유찰`) |
-| `GAME_OVER` | `winner\|details` | 결과 줄을 모두 보낸 뒤 최종 결과 (1등이 여러 명이면 `winner`=`DRAW`), 클라이언트는 결과 창을 띄움 |
+| `GAME_OVER` | `winner\|details` | 결과 줄을 모두 보낸 뒤 최종 결과 (1등이 여러 명이면 `winner`=`DRAW`). 클라이언트는 결과를 보여 주고 경매장에 남아 채팅 가능, `REQ_RETURN_ROOM`(대기실로) 또는 `REQ_LEAVE_ROOM`(방 나가기)으로 나감 |
 | `ERROR` | `reason` | 잘못된 요청 (형식 오류, 지금 단계에서 할 수 없는 요청 등) |
 
 ---
