@@ -55,6 +55,29 @@ final class ItemIcons {
         g.fillOval(1, 16, 4, 4);
     });
 
+    /** 소리 켜짐 (#98) */
+    static final Icon SOUND_ON = icon(g -> {
+        speaker(g);
+        g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawArc(9, 7, 7, 8, -60, 120);
+        g.drawArc(8, 3, 12, 16, -60, 120);
+    });
+
+    /** 소리 꺼짐 (#98) */
+    static final Icon SOUND_OFF = icon(g -> {
+        speaker(g);
+        g.setColor(Theme.BAD);
+        g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawLine(14, 8, 20, 14);
+        g.drawLine(20, 8, 14, 14);
+    });
+
+    private static void speaker(Graphics2D g) {
+        g.setColor(Theme.GOLD);
+        g.fillRect(2, 8, 4, 6);
+        g.fillPolygon(new int[] {5, 11, 11, 5}, new int[] {8, 3, 19, 14}, 4);
+    }
+
     private ItemIcons() {
     }
 

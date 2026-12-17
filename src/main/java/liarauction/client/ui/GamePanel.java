@@ -69,6 +69,10 @@ public final class GamePanel extends JPanel {
     private String currentTitle = "";
     private boolean showingResult;
     private final FullScreenReveal reveal = new FullScreenReveal();
+    /** 낙찰·유찰 도장 (#100) */
+    private final RoundStamp stamp = new RoundStamp();
+    /** 효과음 (#98) */
+    private final Sounds sounds;
     private String myName = "";
     private int currentRound;
     /** 게임이 끝난 뒤 보이는 막대: 결과 다시 보기, 대기실로, 방 나가기 (#78) */
@@ -78,12 +82,20 @@ public final class GamePanel extends JPanel {
     /** 입찰 버튼 (소문·아이템 판 안, 아이템 함 위) */
     private final JPanel bidBox;
 
+    /** 소리 없이 (테스트, 미리보기) */
     public GamePanel(Consumer<Message> sender) {
+        this(sender, Sounds.silent());
+    }
+
+    GamePanel(Consumer<Message> sender, Sounds sounds) {
         super(new BorderLayout());
+        this.sounds = sounds;
+        status.addSoundButton(sounds);
         // 배경을 직접 그린다: 경매사가 카펫 위에 서도록 벽과 카펫의 경계를 경매사 연단 높이에 맞춤 (#76)
         setOpaque(true);
         setBackground(Theme.WALL);
         auction = new AuctionPanel(sender);
+        auction.setOnLastSecond(() -> sounds.play(Sounds.Effect.TICK));
         drawing = new DrawingPanel(sender);
         stageContent.add(centered(auction), "auction");
         stageContent.add(drawing, "drawing");
@@ -140,10 +152,11 @@ public final class GamePanel extends JPanel {
         // 아래층에 게임 화면, 위층에 떠 있는 채팅창
         JLayeredPane layers = new JLayeredPane();
         layers.setLayout(new FloatLayout(board, floatingChat, ownedWindow, info, auction.details(), scroll,
-                stealPicker, duelWindow, reveal));
+                stealPicker, duelWindow, reveal, auction.artworkCanvas(), stamp));
         layers.add(board, JLayeredPane.DEFAULT_LAYER);
         layers.add(floatingChat, JLayeredPane.PALETTE_LAYER);
         layers.add(ownedWindow, JLayeredPane.MODAL_LAYER);
+        layers.add(stamp, JLayeredPane.PALETTE_LAYER);
         layers.add(scroll, JLayeredPane.POPUP_LAYER);
         layers.add(stealPicker, JLayeredPane.POPUP_LAYER);
         layers.add(duelWindow, JLayeredPane.DRAG_LAYER);
@@ -179,12 +192,16 @@ public final class GamePanel extends JPanel {
         private final StealPicker stealPicker;
         private final DuelWindow duelWindow;
         private final FullScreenReveal reveal;
+        private final java.awt.Component art;
+        private final RoundStamp stamp;
         private boolean placed;
         private int lastHeight;
 
         FloatLayout(JPanel board, FloatingChat chat, OwnedArtworksWindow ownedWindow, InfoPanel info,
                 JPanel details, CertificateScroll scroll, StealPicker stealPicker, DuelWindow duelWindow,
-                FullScreenReveal reveal) {
+                FullScreenReveal reveal, java.awt.Component art, RoundStamp stamp) {
+            this.art = art;
+            this.stamp = stamp;
             this.details = details;
             this.reveal = reveal;
             this.stealPicker = stealPicker;
@@ -233,6 +250,11 @@ public final class GamePanel extends JPanel {
             // 글자 칸이 그림 아래에 있으면(좁은 창) 그림을 덮지 않게 글자 칸 위쪽에 맞춘다
             int sy = text.height < sh / 2 ? text.y : text.y + (text.height - sh) / 2;
             scroll.setBounds(clamp(text.x + (text.width - sw) / 2, w - sw - 10), clamp(sy, h - sh - 10), sw, sh);
+            // 도장은 그림 위에 (옆의 현재가와 낙찰자는 가리지 않게)
+            java.awt.Rectangle picture = javax.swing.SwingUtilities.convertRectangle(
+                    art.getParent(), art.getBounds(), parent);
+            picture.grow(picture.width / 12, 0);
+            stamp.setBounds(picture);
             int stageCenter = (w - info.getPreferredSize().width - 24) / 2;
             // 뺏기 대상 고르기는 아이템 함 왼쪽, 결투 창은 경매장 가운데
             Dimension p = StealPicker.SIZE;
@@ -373,6 +395,7 @@ public final class GamePanel extends JPanel {
         ownedWindow.setOwned(owned);
         ownedWindow.setVisible(false);
         scroll.close();
+        stamp.clear();
         currentTitle = "";
         owners.clear();
         playing.clear();
@@ -395,6 +418,9 @@ public final class GamePanel extends JPanel {
 
     public void stop() {
         status.stop();
+        auction.clear();
+        players.calm();
+        stamp.clear();
         reveal.clear();
     }
 
@@ -412,7 +438,10 @@ public final class GamePanel extends JPanel {
                     roundArtworks.put(currentRound, new String[] {msg.arg(1), msg.arg(2)});
                     currentTitle = msg.arg(1);
                     scroll.close();
+                    stamp.clear();
+                    players.calm();
                     reveal.startReveal();
+                    sounds.play(Sounds.Effect.CURTAIN);
                     info.addLine("--- 라운드 " + msg.arg(0) + " ---");
                 }
                 case Protocol.PHASE -> {
@@ -424,6 +453,7 @@ public final class GamePanel extends JPanel {
                     // 협상 때는 채팅창을 펼치고, 경매가 시작되면 입찰 버튼을 가리지 않게 접는다
                     if (phase != lastPhase) {
                         if (phase == Phase.BREAK_TIME) {
+                            stamp.clear();
                             drawing.beginDrawing();
                             stageCards.show(stageContent, "drawing");
                             setFullStage(true);
@@ -470,7 +500,13 @@ public final class GamePanel extends JPanel {
                     roundDrawings.put(currentRound, picture);
                     auction.showDrawing(picture);
                 }
-                case Protocol.UPDATE_BID -> auction.updateBid(msg.arg(0), msg.intArg(1));
+                case Protocol.UPDATE_BID -> {
+                    auction.updateBid(msg.arg(0), msg.intArg(1));
+                    players.topBidder(msg.arg(0));
+                    if (!Protocol.NONE.equals(msg.arg(0))) {
+                        sounds.play(Sounds.Effect.BID);
+                    }
+                }
                 case Protocol.BID_REJECT -> auction.showBidRejection(msg.arg(0));
                 case Protocol.ROUND_END -> {
                     auction.showRoundEnd(msg.arg(0), msg.intArg(1));
@@ -484,6 +520,10 @@ public final class GamePanel extends JPanel {
                                 roundDrawings.get(currentRound)));
                     }
                     players.roundEnded(currentRound, msg.arg(0));
+                    stamp.show(msg.arg(0), msg.intArg(1));
+                    if (!Protocol.NONE.equals(msg.arg(0))) {
+                        sounds.play(Sounds.Effect.GAVEL);
+                    }
                 }
                 case Protocol.UPDATE_CASH -> {
                     status.setCash(msg.arg(0), msg.intArg(1));
@@ -501,6 +541,7 @@ public final class GamePanel extends JPanel {
                 case Protocol.RESULT_PLAYER -> resultPlayers.add(ResultBoard.PlayerRow.from(msg));
                 case Protocol.RESULT_ARTWORK -> resultArtworks.add(ResultBoard.ArtworkRow.from(msg));
                 case Protocol.GAME_OVER -> {
+                    stamp.clear();
                     status.stop();
                     status.setPhase(Phase.GAME_OVER, 0);
                     auction.setAuctionPhase(Phase.GAME_OVER, 0);
@@ -566,6 +607,7 @@ public final class GamePanel extends JPanel {
         int round = msg.intArg(4);
         chat.addSystem("[결투] " + msg.arg(5));
         duelWindow.finish(msg);
+        players.duelEnded(winner, attacker, defender);
         if (myName.equals(attacker) || myName.equals(defender)) {
             info.setDueling(false);
         }
@@ -611,6 +653,11 @@ public final class GamePanel extends JPanel {
     /** 감정서 두루마리 (테스트용) */
     CertificateScroll certificateScroll() {
         return scroll;
+    }
+
+    /** 낙찰 도장 (테스트용) */
+    RoundStamp stamp() {
+        return stamp;
     }
 
     /** 정보 창 (테스트용) */

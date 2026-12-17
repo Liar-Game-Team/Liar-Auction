@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import javax.swing.BorderFactory;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.Timer;
@@ -48,6 +49,19 @@ public final class StatusPanel extends JPanel {
         add(cashLabel);
         othersLabel.setForeground(Theme.TEXT_DIM);
         add(othersLabel);
+    }
+
+    /** 소리 켜기·끄기 (#98): 줄 맨 오른쪽 */
+    void addSoundButton(Sounds sounds) {
+        JButton button = new JButton(ItemIcons.SOUND_ON);
+        button.setPreferredSize(new Dimension(40, 28));
+        button.setToolTipText("소리 끄기");
+        button.addActionListener(e -> {
+            sounds.setMuted(!sounds.isMuted());
+            button.setIcon(sounds.isMuted() ? ItemIcons.SOUND_OFF : ItemIcons.SOUND_ON);
+            button.setToolTipText(sounds.isMuted() ? "소리 켜기" : "소리 끄기");
+        });
+        add(button);
     }
 
     public void startGame(String myName, List<String> players, int startCash, int totalRounds) {
@@ -126,6 +140,17 @@ public final class StatusPanel extends JPanel {
             int x = in.left + gap;
             int height = parent.getHeight() - in.top - in.bottom;
             for (Component c : parent.getComponents()) {
+                if (c instanceof JButton) {
+                    // 소리 버튼은 오른쪽 끝에 먼저 자리를 준다
+                    Dimension d = c.getPreferredSize();
+                    c.setBounds(right - d.width - 4, in.top + (height - d.height) / 2, d.width, d.height);
+                    right -= d.width + 4 + NARROW_GAP;
+                }
+            }
+            for (Component c : parent.getComponents()) {
+                if (c instanceof JButton) {
+                    continue;
+                }
                 int w = Math.max(0, Math.min(c.getPreferredSize().width, right - x));
                 c.setBounds(x, in.top, w, height);
                 x += w + gap;

@@ -31,7 +31,7 @@ public final class MainFrame extends JFrame {
     private final LoginPanel loginPanel = new LoginPanel(this::connect);
     private final RoomListPanel roomListPanel = new RoomListPanel(this::send);
     private final RoomPanel roomPanel = new RoomPanel(this::send);
-    private final GamePanel gamePanel = new GamePanel(this::send);
+    private final GamePanel gamePanel = new GamePanel(this::send, new Sounds());
 
     private ServerConnection connection;
     private String myName;

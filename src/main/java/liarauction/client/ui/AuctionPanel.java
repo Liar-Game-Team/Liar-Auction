@@ -1,7 +1,14 @@
 package liarauction.client.ui;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.FlowLayout;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -11,6 +18,8 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import liarauction.common.GameConfig;
 import liarauction.common.Message;
 import liarauction.common.PixelDrawing;
@@ -33,6 +42,17 @@ public final class AuctionPanel extends JPanel {
     private int currentPrice;
     private int currentCash;
     private boolean auctionPhase;
+    /** 마감 5초 전부터 작품 위에 크게 (#99) */
+    private static final int LAST_SECONDS = GameConfig.BID_IDLE_SECONDS;
+    private static final Color ALERT = new Color(0xFF, 0x5A, 0x4A);
+    private final BidCountdown countdown = new BidCountdown(System::nanoTime);
+    private final Timer countdownTimer = new Timer(100, e -> tickCountdown());
+    private int shownSeconds = -1;
+    private Runnable onLastSecond = () -> { };
+    /** 현재가가 바뀌면 잠깐 밝게 */
+    private static final long FLASH = 700_000_000L;
+    private long flashStarted;
+    private final Timer flashTimer = new Timer(40, e -> tickFlash());
     /** 입찰 버튼 줄 (게임 화면에서는 경매장 장면 밖, 아래에 둔다) */
     private final JPanel buttons;
     /** 작품 정보 글자 칸 너비 */
@@ -90,6 +110,7 @@ public final class AuctionPanel extends JPanel {
         artistLabel.setText(artist);
         priceLabel.setText("현재가: " + GameConfig.money(startPrice));
         currentPrice = startPrice;
+        stopCountdown();
         bidderLabel.setText("최고 입찰자: -");
         timeLabel.setText("남은 시간: -");
         noticeLabel.setText(" ");
@@ -103,7 +124,100 @@ public final class AuctionPanel extends JPanel {
         priceLabel.setText("현재가: " + GameConfig.money(price));
         bidderLabel.setText("최고 입찰자: " + (Protocol.NONE.equals(bidder) ? "-" : bidder));
         noticeLabel.setText(" ");
+        if (Protocol.NONE.equals(bidder)) {
+            countdown.bidCancelled();
+        } else {
+            countdown.bid();
+        }
+        flashStarted = System.nanoTime();
+        flashTimer.restart();
+        tickFlash();
+        tickCountdown();
         refreshBidButtons();
+    }
+
+    /** 마감 5초 전부터 1초마다 불린다 (효과음) */
+    void setOnLastSecond(Runnable action) {
+        onLastSecond = action;
+    }
+
+    private void tickFlash() {
+        double t = Math.min(1, (System.nanoTime() - flashStarted) / (double) FLASH);
+        priceLabel.setForeground(mix(Color.WHITE, Theme.GOLD, t));
+        if (t >= 1) {
+            flashTimer.stop();
+        }
+    }
+
+    private static Color mix(Color a, Color b, double t) {
+        return new Color((int) (a.getRed() + (b.getRed() - a.getRed()) * t),
+                (int) (a.getGreen() + (b.getGreen() - a.getGreen()) * t),
+                (int) (a.getBlue() + (b.getBlue() - a.getBlue()) * t));
+    }
+
+    private void tickCountdown() {
+        int left = countdown.secondsLeft();
+        int show = left >= 1 && left <= LAST_SECONDS ? left : -1;
+        if (show != shownSeconds) {
+            shownSeconds = show;
+            if (show > 0) {
+                onLastSecond.run();
+            }
+            repaint();
+        }
+    }
+
+    private void stopCountdown() {
+        countdown.stop();
+        countdownTimer.stop();
+        shownSeconds = -1;
+        repaint();
+    }
+
+    /** 작품 위에 크게 보이는 마감 초 (테스트용), 안 보이면 -1 */
+    int shownSeconds() {
+        return shownSeconds;
+    }
+
+    /** 마감 5초: 액자 오른쪽 위에 빨간 숫자, 아래에 왜 끝나는지 */
+    @Override
+    public void paint(Graphics g0) {
+        super.paint(g0);
+        if (shownSeconds < 1 || artworkCanvas.getWidth() <= 0) {
+            return;
+        }
+        Rectangle art = SwingUtilities.convertRectangle(artworkCanvas.getParent(), artworkCanvas.getBounds(), this);
+        Graphics2D g = (Graphics2D) g0.create();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            int d = Math.max(52, Math.min(84, art.height / 3));
+            int x = art.x + art.width - d - 8;
+            int y = art.y + 8;
+            g.setColor(new Color(0x16, 0x10, 0x0E, 225));
+            g.fillOval(x, y, d, d);
+            g.setColor(ALERT);
+            g.setStroke(new BasicStroke(4f));
+            g.drawOval(x, y, d, d);
+            g.setFont(Theme.NUMBER.deriveFont(java.awt.Font.BOLD, d * 0.62f));
+            FontMetrics m = g.getFontMetrics();
+            String number = String.valueOf(shownSeconds);
+            g.drawString(number, x + (d - m.stringWidth(number)) / 2, y + (d - m.getHeight()) / 2 + m.getAscent());
+
+            String why = countdown.idleFirst() ? "추가 입찰이 없으면 낙찰" : "곧 경매가 끝납니다";
+            g.setFont(Theme.BOLD.deriveFont(15f));
+            m = g.getFontMetrics();
+            int w = m.stringWidth(why) + 22;
+            int h = m.getHeight() + 8;
+            int px = art.x + (art.width - w) / 2;
+            int py = art.y + art.height - h - 8;
+            g.setColor(new Color(0x16, 0x10, 0x0E, 225));
+            g.fillRoundRect(px, py, w, h, h, h);
+            g.setColor(ALERT);
+            g.drawString(why, px + 11, py + 4 + m.getAscent());
+        } finally {
+            g.dispose();
+        }
     }
 
     public void setCash(int cash) {
@@ -119,6 +233,13 @@ public final class AuctionPanel extends JPanel {
     public void setAuctionPhase(Phase phase, int secondsRemaining) {
         timeLabel.setText("남은 시간: " + secondsRemaining + "초");
         auctionPhase = phase == Phase.AUCTION;
+        if (auctionPhase) {
+            countdown.auction(secondsRemaining);
+            countdownTimer.start();
+            tickCountdown();
+        } else {
+            stopCountdown();
+        }
         refreshBidButtons();
     }
 
@@ -331,6 +452,7 @@ public final class AuctionPanel extends JPanel {
     public void showRoundEnd(String winner, int price) {
         showNotice(Protocol.NONE.equals(winner) ? "유찰" : winner + " 낙찰 (" + GameConfig.money(price) + ")");
         auctionPhase = false;
+        stopCountdown();
         refreshBidButtons();
     }
 
@@ -340,6 +462,7 @@ public final class AuctionPanel extends JPanel {
         artistLabel.setText("-");
         priceLabel.setText("현재가: -");
         currentPrice = 0;
+        stopCountdown();
         bidderLabel.setText("최고 입찰자: -");
         timeLabel.setText("남은 시간: -");
         noticeLabel.setText(" ");

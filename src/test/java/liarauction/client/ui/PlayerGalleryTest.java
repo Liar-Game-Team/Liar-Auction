@@ -35,6 +35,25 @@ class PlayerGalleryTest {
         });
     }
 
+    @Test
+    void duelLoserIsSadOnlyForAMoment() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            long[] now = {0};
+            PlayerGallery gallery = new PlayerGallery(() -> now[0]);
+            gallery.startGame("a", List.of("a", "b", "c"));
+            gallery.duelEnded("b", "a", "b");
+            assertEquals(PlayerGallery.Mood.HAPPY, gallery.moodOf("b"));
+            assertEquals(PlayerGallery.Mood.SAD, gallery.moodOf("a"));
+            assertEquals(PlayerGallery.Mood.CALM, gallery.moodOf("c"));
+            now[0] = PlayerGallery.REACTION;
+            gallery.tickReaction();
+            assertEquals(PlayerGallery.Mood.CALM, gallery.moodOf("a"));
+
+            gallery.duelEnded("NONE", "a", "b");
+            assertEquals(PlayerGallery.Mood.CALM, gallery.moodOf("a"), "취소된 결투에는 반응이 없다");
+        });
+    }
+
     private static Container cardFor(PlayerGallery gallery, String player) {
         for (Component component : gallery.getComponents()) {
             if (component instanceof Container card

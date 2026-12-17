@@ -246,12 +246,59 @@ class GamePanelTest {
                 assertTrue(art.getWidth() >= 200, size[0] + " 폭에서 그림 너비 " + art.getWidth());
                 StatusPanel status = find(game, StatusPanel.class);
                 for (Component label : status.getComponents()) {
-                    if (((javax.swing.JLabel) label).getText().startsWith("내 현금")) {
+                    if (label instanceof javax.swing.JLabel text && text.getText().startsWith("내 현금")) {
                         assertTrue(label.getWidth() >= label.getPreferredSize().width, "내 현금이 잘리지 않음");
                         assertTrue(label.getY() + label.getPreferredSize().height <= status.getHeight(), "한 줄 안에");
                     }
                 }
             }
+        });
+    }
+
+    @Test
+    void bidsAndResultsShowPaddleCountdownStampAndReactions() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            List<Sounds.Effect> played = new ArrayList<>();
+            GamePanel game = new GamePanel(m -> { }, new Sounds() {
+                @Override
+                void play(Effect effect) {
+                    played.add(effect);
+                }
+            });
+            game.startGame("권이건", List.of("권이건", "주성진", "민수"), 1000, 8);
+            game.handle(Message.of(Protocol.START_ROUND, 1, "작품", "작가", 100));
+            game.handle(Message.of(Protocol.PHASE, "AUCTION", 20));
+            AuctionPanel auction = find(game, AuctionPanel.class);
+            assertEquals(-1, auction.shownSeconds(), "입찰 전 20초 남았을 때는 숫자가 없다");
+
+            game.handle(Message.of(Protocol.UPDATE_BID, "주성진", 150));
+            assertEquals("주성진", game.gallery().paddleHolder());
+            assertEquals(5, auction.shownSeconds());
+            game.handle(Message.of(Protocol.UPDATE_BID, "권이건", 200));
+            assertEquals("권이건", game.gallery().paddleHolder());
+            game.handle(Message.of(Protocol.UPDATE_BID, Protocol.NONE, 100));
+            assertEquals(null, game.gallery().paddleHolder(), "입찰이 취소되면 팻말을 내린다");
+            assertEquals(-1, auction.shownSeconds());
+
+            game.handle(Message.of(Protocol.UPDATE_BID, "주성진", 110));
+            game.handle(Message.of(Protocol.ROUND_END, "주성진", 110));
+            assertEquals(-1, auction.shownSeconds());
+            assertTrue(game.stamp().isVisible());
+            assertEquals("낙찰! 주성진 · 110만원", game.stamp().text());
+            assertEquals(PlayerGallery.Mood.HAPPY, game.gallery().moodOf("주성진"));
+            assertEquals(PlayerGallery.Mood.CALM, game.gallery().moodOf("권이건"));
+            assertEquals(List.of(Sounds.Effect.CURTAIN, Sounds.Effect.BID, Sounds.Effect.GAVEL),
+                    played.stream().distinct().filter(e -> e != Sounds.Effect.TICK).toList());
+
+            game.handle(Message.of(Protocol.START_ROUND, 2, "작품 2", "작가", 100));
+            assertFalse(game.stamp().isVisible());
+            assertEquals(PlayerGallery.Mood.CALM, game.gallery().moodOf("주성진"));
+            played.clear();
+            game.handle(Message.of(Protocol.ROUND_END, Protocol.NONE, 0));
+            assertEquals("유찰 아무도 사지 않았습니다", game.stamp().text());
+            assertEquals(PlayerGallery.Mood.SAD, game.gallery().moodOf("민수"));
+            assertTrue(played.isEmpty(), "유찰에는 낙찰 망치 소리가 없다");
+            game.stop();
         });
     }
 
