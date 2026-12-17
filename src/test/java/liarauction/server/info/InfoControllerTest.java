@@ -246,6 +246,61 @@ class InfoControllerTest {
         }
     }
 
+    @Test
+    void rivalMissionIsRetargetedWhenTheTargetLeaves() throws IOException {
+        try (TestClient alice = new TestClient(server.getPort()).login("alice");
+             TestClient bob = new TestClient(server.getPort()).login("bob");
+             TestClient charlie = new TestClient(server.getPort()).login("charlie")) {
+            int roomId = alice.createRoom("방");
+            bob.joinRoom(roomId);
+            charlie.joinRoom(roomId);
+            TestClient.startGame(alice, bob, charlie);
+
+            GameRoom room = server.lobby().room(roomId);
+            String owner = null;
+            InfoController info;
+            InfoController.AssignedMission before = null;
+            synchronized (room) {
+                // 지정 미션을 받은 사람이 나올 때까지 다시 나눈다 (미션은 무작위)
+                do {
+                    info = new InfoController(room);
+                    info.assignMissions();
+                    for (PlayerState p : room.state().players()) {
+                        if (info.missionOf(p.nickname()).target() != null) {
+                            owner = p.nickname();
+                            before = info.missionOf(owner);
+                        }
+                    }
+                } while (owner == null);
+
+                String left = before.target();
+                room.state().removePlayer(left);
+                info.onPlayerLeft(left);
+
+                InfoController.AssignedMission after = info.missionOf(owner);
+                assertEquals(before.mission(), after.mission(), "미션 종류는 그대로");
+                assertNotEquals(left, after.target());
+                assertNotEquals(owner, after.target(), "자기 자신은 지정하지 않음");
+                PlayerState me = room.state().findPlayer(owner);
+                PlayerState rival = room.state().findPlayer(after.target());
+                me.addArtwork(deck().get(0));
+                rival.pay(100);
+                assertEquals(after.mission().bonus(), info.missionBonus(me), "새 상대와 비교해 달성할 수 있음");
+
+                // 마지막 상대까지 나가면 지정할 사람이 없으니 그대로 둔다
+                room.state().removePlayer(after.target());
+                info.onPlayerLeft(after.target());
+                assertSame(after, info.missionOf(owner));
+            }
+            TestClient client = owner.equals("alice") ? alice : owner.equals("bob") ? bob : charlie;
+            String expected = info.missionOf(owner).text();
+            Message message;
+            do {
+                message = client.readUntil(Protocol.MISSION);
+            } while (!message.arg(0).equals(expected));
+        }
+    }
+
     private static List<Artwork> deck() {
         List<Artwork> deck = new ArrayList<>();
         int id = 0;
