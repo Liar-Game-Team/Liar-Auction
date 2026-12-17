@@ -45,6 +45,12 @@ class HostScriptTest {
     }
 
     @Test
+    void announcesRestartWhenTheHighestBidderLeaves() {
+        assertEquals("앞선 입찰이 취소되었습니다. 100만원부터 다시 받겠습니다.",
+                script.lineFor(Message.of(Protocol.UPDATE_BID, Protocol.NONE, 100)));
+    }
+
+    @Test
     void otherEventsAndUnknownMessages() {
         assertTrue(script.welcome(3, 8).contains("8점"));
         assertNotNull(script.lineFor(Message.of(Protocol.MISSION, "[큰손] ...")));

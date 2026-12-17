@@ -47,8 +47,11 @@ public final class HostScript {
                 case Protocol.PHASE -> phaseLine(Phase.valueOf(msg.arg(0)));
                 case Protocol.RUMOR -> pick("(목소리를 낮추며) 들리는 말로는… ", "여기서만 하는 얘기입니다만… ",
                         "(작게) 소문이 하나 있는데요… ") + msg.arg(0);
-                case Protocol.UPDATE_BID -> GameConfig.money(msg.intArg(1)) + "! " + msg.arg(0)
-                        + pick(" 님, 더 없습니까?", " 님이 부르셨습니다. 더 계십니까?", " 님! 다음 분?");
+                // 최고 입찰자가 나가면 서버가 NONE과 시작가를 보낸다 (#16)
+                case Protocol.UPDATE_BID -> Protocol.NONE.equals(msg.arg(0))
+                        ? "앞선 입찰이 취소되었습니다. " + GameConfig.money(msg.intArg(1)) + "부터 다시 받겠습니다."
+                        : GameConfig.money(msg.intArg(1)) + "! " + msg.arg(0)
+                                + pick(" 님, 더 없습니까?", " 님이 부르셨습니다. 더 계십니까?", " 님! 다음 분?");
                 case Protocol.ROUND_END -> Protocol.NONE.equals(msg.arg(0))
                         ? pick("아무도 손을 들지 않는군요. 유찰입니다.", "이 작품은 주인을 찾지 못했습니다. 유찰!")
                         : GameConfig.money(msg.intArg(1)) + ", " + msg.arg(0) + " 님께 낙찰! 탕!";
