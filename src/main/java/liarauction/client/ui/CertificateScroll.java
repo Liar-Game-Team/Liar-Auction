@@ -20,12 +20,13 @@ import javax.swing.Timer;
 
 /**
  * 감정서 두루마리 (#13). 감정서를 쓰면 경매장 위에 양피지 두루마리가 위에서 아래로 펴지며 감정 결과가 나온다.
- * 나에게만 보이고(ITEM_RESULT는 본인에게만 옴), 누르면 닫힌다. 내용은 소문/아이템 기록에도 남는다.
+ * 나에게만 보이고(ITEM_RESULT는 본인에게만 옴), 누르거나 경매가 시작되면 닫힌다 (#94).
+ * 내용은 소문/아이템 기록에도 남는다.
  */
 public final class CertificateScroll extends JComponent {
 
-    /** 두루마리 크기 */
-    static final Dimension SIZE = new Dimension(420, 300);
+    /** 두루마리 크기: 작품 그림을 가리지 않게 제목·현재가 칸만 덮을 만큼 (#94) */
+    static final Dimension SIZE = new Dimension(316, 320);
     /** 다 펴지는 시간 */
     static final long UNROLL_NANOS = 700_000_000L;
 
@@ -114,7 +115,7 @@ public final class CertificateScroll extends JComponent {
             // 글자 (종이 안쪽만)
             Graphics2D clip = (Graphics2D) g.create();
             clip.clipRect(14, paperTop, w - 28, paperH);
-            int x = 40;
+            int x = 34;
             int y = paperTop + 40;
             clip.setColor(INK);
             clip.setFont(Theme.TITLE.deriveFont(24f));

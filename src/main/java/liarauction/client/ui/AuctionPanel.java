@@ -38,6 +38,8 @@ public final class AuctionPanel extends JPanel {
     private final JPanel buttons;
     /** 작품 정보 글자 칸 너비 */
     static final int DETAILS_WIDTH = 280;
+    /** 작품 정보 글자 칸 (제목, 작가, 현재가 …) */
+    private final JPanel details;
 
     public AuctionPanel(Consumer<Message> sender) {
         super(new BorderLayout(8, 8));
@@ -59,7 +61,7 @@ public final class AuctionPanel extends JPanel {
         // 경매장 벽에 걸린 모습 (#76): 금박 액자는 그림에만 두르고, 글자는 벽 위에 바로 (어두운 판 없이)
         JPanel card = Theme.clear(new JPanel(new BorderLayout(18, 0)));
         // 그림이 글자에 밀려 작아지지 않게, 글자는 그림 오른쪽에 둔다
-        JPanel details = Theme.clear(new JPanel(new GridLayout(6, 1, 4, 4)));
+        details = Theme.clear(new JPanel(new GridLayout(6, 1, 4, 4)));
         details.setPreferredSize(new java.awt.Dimension(DETAILS_WIDTH, 0));
         details.add(titleLabel);
         details.add(artistLabel);
@@ -201,6 +203,11 @@ public final class AuctionPanel extends JPanel {
         });
         holder.add(frame);
         return holder;
+    }
+
+    /** 작품 정보 글자 칸. 감정서 두루마리를 그림 대신 이 자리에 펼친다 (#94) */
+    JPanel details() {
+        return details;
     }
 
     /** 작품 그림 칸 (테스트용) */
