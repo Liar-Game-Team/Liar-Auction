@@ -65,9 +65,46 @@ public final class InfoController {
         return duels;
     }
 
-    /** 게임 중 나간 사람이 결투 중이면 그 결투를 취소 */
+    /** 게임 중 나간 사람이 결투 중이면 그 결투를 취소하고, 미션에 지정된 사람이면 다시 지정한다 */
     public void onPlayerLeft(String nickname) {
         duels.onPlayerLeft(nickname);
+        retargetMissions(nickname);
+    }
+
+    /**
+     * 나간 사람이 지정된 미션은 남은 사람 중 한 명으로 다시 지정하고 본인에게 새 설명을 보낸다 (#96).
+     * 게임이 끝났거나 대기 중이면 아무것도 하지 않는다.
+     */
+    private void retargetMissions(String left) {
+        GameState game = room.state();
+        if (game.phase() == Phase.WAITING || game.isOver()) {
+            return;
+        }
+        for (PlayerState player : game.players()) {
+            String nickname = player.nickname();
+            AssignedMission assigned = missions.get(nickname);
+            if (assigned == null || !left.equals(assigned.target())) {
+                continue;
+            }
+            String target = pickTarget(nickname, game.players());
+            if (target == null) {
+                continue;
+            }
+            AssignedMission changed = new AssignedMission(assigned.mission(), target);
+            missions.put(nickname, changed);
+            room.sendTo(nickname, Message.of(Protocol.MISSION, changed.text()));
+        }
+    }
+
+    /** 나를 뺀 플레이어 중 무작위 한 명, 아무도 없으면 null */
+    private String pickTarget(String nickname, List<PlayerState> players) {
+        List<String> others = new ArrayList<>();
+        for (PlayerState p : players) {
+            if (!p.nickname().equals(nickname)) {
+                others.add(p.nickname());
+            }
+        }
+        return others.isEmpty() ? null : others.get(random.nextInt(others.size()));
     }
 
     /** Called after a round starts; jammer use from the previous round targets this round. */
@@ -101,16 +138,7 @@ public final class InfoController {
         for (int i = 0; i < players.size(); i++) {
             String nickname = players.get(i).nickname();
             HiddenMission mission = pool.get(i % pool.size());
-            String target = null;
-            if (mission.needsTarget()) {
-                List<String> others = new ArrayList<>();
-                for (PlayerState p : players) {
-                    if (!p.nickname().equals(nickname)) {
-                        others.add(p.nickname());
-                    }
-                }
-                target = others.get(random.nextInt(others.size()));
-            }
+            String target = mission.needsTarget() ? pickTarget(nickname, players) : null;
             AssignedMission assigned = new AssignedMission(mission, target);
             missions.put(nickname, assigned);
             room.sendTo(nickname, Message.of(Protocol.MISSION, assigned.text()));
@@ -123,7 +151,7 @@ public final class InfoController {
     }
 
     /**
-     * 게임 종료 시점의 미션 보너스 (만원). 미션이 없거나, 실패했거나, 지정 대상이 게임 중 나갔으면 0.
+     * 게임 종료 시점의 미션 보너스 (만원). 미션이 없거나 실패했으면 0.
      */
     public int missionBonus(PlayerState player) {
         AssignedMission assigned = missions.get(player.nickname());

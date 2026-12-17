@@ -51,6 +51,15 @@ class HostScriptTest {
     }
 
     @Test
+    void secondMissionInAGameMeansTheTargetChanged() {
+        Message mission = Message.of(Protocol.MISSION, "[라이벌] ...");
+        assertTrue(script.lineFor(mission).contains("하나씩 드립니다"));
+        assertTrue(script.lineFor(mission).contains("상대가 바뀌었습니다"));
+        script.welcome(3, 8);
+        assertTrue(script.lineFor(mission).contains("하나씩 드립니다"), "새 게임이면 처음부터");
+    }
+
+    @Test
     void otherEventsAndUnknownMessages() {
         assertTrue(script.welcome(3, 8).contains("8점"));
         assertNotNull(script.lineFor(Message.of(Protocol.MISSION, "[큰손] ...")));

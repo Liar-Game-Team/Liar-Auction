@@ -110,7 +110,7 @@
 | `DUEL_START` | `duelId\|game\|attacker\|defender\|round\|title\|question\|choices\|seconds` | 결투 문제 (모두에게, 결투하는 두 사람만 고름). `game`은 `RPS`(가위바위보)·`MATH`(암산)·`QUIZ`(넌센스 퀴즈), `choices`는 쉼표로 이은 보기. 가위바위보가 비기면 같은 `duelId`로 다시 (3번 비기면 지키는 사람 승) |
 | `DUEL_RESULT` | `duelId\|winner\|attacker\|defender\|round\|text` | 결투 결과 (모두에게). `winner`가 `attacker`면 그 작품이 넘어감, 시간 초과·둘 다 틀림은 지키는 사람 승, 취소면 `winner`=`NONE` |
 | `ITEM_RESULT` | `item\|infoText` | 아이템 사용 결과 (사용자에게만 전송) |
-| `MISSION` | `text` | 히든 미션 (브레이크타임에 1인당 1개, 본인에게만) |
+| `MISSION` | `text` | 히든 미션 (브레이크타임에 1인당 1개, 본인에게만). 미션에 지정된 사람이 나가면 바뀐 미션을 다시 보냄 |
 | `DRAWING_VOTE_START` | `count` | 작품 투표 시작과 후보 수 (동점 재투표 시 다시 전송) |
 | `DRAWING_CANDIDATE` | `artist\|pixels` | 투표 후보 한 점의 작가와 픽셀 그림 |
 | `DRAWING_RESULT` | `text` | 그림 제출·투표 확인 또는 선정 결과 안내 |
