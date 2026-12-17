@@ -22,11 +22,10 @@ class HiddenMissionTest {
     }
 
     @Test
-    void noFakesNeedsTwoArtworksAndNoFake() {
+    void noFakesNeedsAnArtworkAndNoFake() {
         PlayerState me = player("나", 1000);
+        assertFalse(HiddenMission.NO_FAKES.achieved(me, null), "작품이 없으면 실패");
         give(me, Grade.NORMAL);
-        assertFalse(HiddenMission.NO_FAKES.achieved(me, null), "작품 1점이면 실패");
-        give(me, Grade.MASTERPIECE);
         assertTrue(HiddenMission.NO_FAKES.achieved(me, null));
         give(me, Grade.FAKE);
         assertFalse(HiddenMission.NO_FAKES.achieved(me, null), "가짜가 있으면 실패");
@@ -36,8 +35,10 @@ class HiddenMissionTest {
     void bigSpenderSaverAndSteady() {
         PlayerState me = player("나", 1000);
         assertTrue(HiddenMission.SAVER.achieved(me, null));
-        me.pay(501);
-        assertFalse(HiddenMission.SAVER.achieved(me, null), "499만원이면 실패");
+        me.pay(300);
+        assertTrue(HiddenMission.SAVER.achieved(me, null), "700만원이면 성공");
+        me.pay(1);
+        assertFalse(HiddenMission.SAVER.achieved(me, null), "699만원이면 실패");
 
         give(me, Grade.NORMAL);
         assertFalse(HiddenMission.STEADY.achieved(me, null));

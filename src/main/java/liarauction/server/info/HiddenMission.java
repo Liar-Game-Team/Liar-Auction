@@ -18,10 +18,10 @@ public enum HiddenMission {
             return count(me, Grade.MASTERPIECE) >= 1;
         }
     },
-    NO_FAKES("눈썰미", "작품을 2점 이상 가지면서 가짜는 하나도 없이 끝내세요", 100, false) {
+    NO_FAKES("눈썰미", "작품을 1점 이상 가지면서 가짜는 하나도 없이 끝내세요", 100, false) {
         @Override
         boolean achieved(PlayerState me, PlayerState target) {
-            return me.artworks().size() >= 2 && count(me, Grade.FAKE) == 0;
+            return !me.artworks().isEmpty() && count(me, Grade.FAKE) == 0;
         }
     },
     BIG_SPENDER("큰손", "작품을 4점 이상 모으세요", 100, false) {
@@ -30,13 +30,13 @@ public enum HiddenMission {
             return me.artworks().size() >= 4;
         }
     },
-    SAVER("알뜰살뜰", "현금을 500만원 이상 남기고 끝내세요", 80, false) {
+    SAVER("알뜰살뜰", "현금을 700만원 이상 남기고 끝내세요", 80, false) {
         @Override
         boolean achieved(PlayerState me, PlayerState target) {
-            return me.cash() >= 500;
+            return me.cash() >= 700;
         }
     },
-    STEADY("수수한 취향", "보통 작품을 2점 이상 가지고 끝내세요", 80, false) {
+    STEADY("수수한 취향", "보통 작품을 2점 이상 가지고 끝내세요", 120, false) {
         @Override
         boolean achieved(PlayerState me, PlayerState target) {
             return count(me, Grade.NORMAL) >= 2;
