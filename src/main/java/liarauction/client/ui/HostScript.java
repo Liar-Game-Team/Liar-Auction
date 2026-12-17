@@ -19,6 +19,8 @@ public final class HostScript {
 
     private final Random random;
     private Phase lastPhase;
+    /** 이번 게임에서 히든 미션을 이미 받았는지 (다시 오면 지정된 사람이 나가서 바뀐 것, #96) */
+    private boolean missionGiven;
 
     public HostScript() {
         this(new Random());
@@ -31,6 +33,7 @@ public final class HostScript {
     /** 게임 시작 인사 */
     public String welcome(int players, int totalRounds) {
         lastPhase = null;
+        missionGiven = false;
         return pick(
                 "신사 숙녀 여러분, 라이어 경매에 오신 것을 환영합니다. 오늘 " + players + "분과 함께 "
                         + totalRounds + "점의 작품을 모십니다.",
@@ -55,7 +58,7 @@ public final class HostScript {
                 case Protocol.ROUND_END -> Protocol.NONE.equals(msg.arg(0))
                         ? pick("아무도 손을 들지 않는군요. 유찰입니다.", "이 작품은 주인을 찾지 못했습니다. 유찰!")
                         : GameConfig.money(msg.intArg(1)) + ", " + msg.arg(0) + " 님께 낙찰! 탕!";
-                case Protocol.MISSION -> "지금부터 여러분께 비밀 임무를 하나씩 드립니다. 다른 분께는 비밀입니다.";
+                case Protocol.MISSION -> missionLine();
                 case Protocol.PLAYER_LEFT -> msg.arg(0) + " 님이 자리를 떠나셨습니다. 경매는 계속됩니다.";
                 case Protocol.GAME_OVER -> "오늘의 경매는 여기까지입니다. 모든 작품의 진위를 공개합니다!";
                 default -> null;
@@ -63,6 +66,14 @@ public final class HostScript {
         } catch (IllegalArgumentException e) {
             return null;
         }
+    }
+
+    private String missionLine() {
+        if (missionGiven) {
+            return "임무에 지정된 분이 떠나셔서 비밀 임무의 상대가 바뀌었습니다.";
+        }
+        missionGiven = true;
+        return "지금부터 여러분께 비밀 임무를 하나씩 드립니다. 다른 분께는 비밀입니다.";
     }
 
     /** 단계가 바뀔 때만 말한다 */

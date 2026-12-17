@@ -417,8 +417,10 @@ public final class GamePanel extends JPanel {
                 }
                 case Protocol.RUMOR -> info.showRumor(msg.arg(0));
                 case Protocol.MISSION -> {
+                    chat.addSystem(info.hasMission()
+                            ? "지정된 사람이 나가서 히든 미션의 상대가 바뀌었습니다. 오른쪽 위에서 확인하세요 (나만 보임)"
+                            : "히든 미션을 받았습니다. 오른쪽 위에서 확인하세요 (나만 보임)");
                     info.showMission(msg.arg(0));
-                    chat.addSystem("히든 미션을 받았습니다. 오른쪽 위에서 확인하세요 (나만 보임)");
                 }
                 case Protocol.DRAWING_VOTE_START -> drawing.beginVoting(msg.intArg(0));
                 case Protocol.DRAWING_CANDIDATE -> drawing.addCandidate(msg.arg(0), new PixelDrawing(msg.arg(1)));

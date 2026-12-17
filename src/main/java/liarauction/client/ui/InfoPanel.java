@@ -104,6 +104,11 @@ public final class InfoPanel extends JPanel {
         revalidate();
     }
 
+    /** 이번 게임에서 히든 미션을 받았는지 */
+    boolean hasMission() {
+        return missionBox.isVisible();
+    }
+
     /** {@code MISSION}: 위쪽에 계속 보이게 두고 기록에도 남긴다 */
     public void showMission(String text) {
         missionArea.setText(text);
