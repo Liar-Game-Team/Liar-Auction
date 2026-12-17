@@ -29,6 +29,7 @@ public final class AuctionBidManager implements AutoCloseable {
     private long idleDeadlineNanos;
     private boolean active;
     private boolean closed;
+    private int startingPrice;
 
     public AuctionBidManager(GameState game, Duration idleTimeout, Listener listener) {
         this.game = Objects.requireNonNull(game, "game");
@@ -64,6 +65,7 @@ public final class AuctionBidManager implements AutoCloseable {
                 }
 
                 this.artwork = artwork;
+                this.startingPrice = startingPrice;
                 currentPrice = startingPrice;
                 highestBidder = null;
                 active = true;
@@ -134,22 +136,19 @@ public final class AuctionBidManager implements AutoCloseable {
         }
     }
 
-    public void playerDisconnected(String nickname) {
+    public void playerLeft(String nickname) {
         Objects.requireNonNull(nickname, "nickname");
         synchronized (notificationLock) {
             synchronized (this) {
-                ensureOpen();
-                if (game.findPlayer(nickname) == null) {
-                    throw new IllegalArgumentException("게임에 없는 플레이어: " + nickname);
+                if (closed || !active || highestBidder == null
+                        || !highestBidder.nickname().equals(nickname)) {
+                    return;
                 }
-
-                game.removePlayer(nickname);
-                active = false;
+                highestBidder = null;
+                currentPrice = startingPrice;
                 cancelIdleTimeout();
-                game.finish();
             }
-            listener.onOpponentLeft(nickname);
-            listener.onGameFinished();
+            listener.onBidUpdated(Protocol.NONE, startingPrice);
         }
     }
 
@@ -190,7 +189,7 @@ public final class AuctionBidManager implements AutoCloseable {
         int finalPrice = 0;
         String cashNickname = null;
         int remainingCash = 0;
-        if (highestBidder != null) {
+        if (highestBidder != null && game.findPlayer(highestBidder.nickname()) == highestBidder) {
             highestBidder.pay(currentPrice);
             highestBidder.addArtwork(artwork);
             winner = highestBidder.nickname();

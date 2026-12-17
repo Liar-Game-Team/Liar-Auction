@@ -75,6 +75,28 @@ class AuctionBidManagerTest {
         }
     }
 
+    @Test
+    void departingHighestBidderCannotWinAndAuctionCanContinueAtStartingPrice() {
+        GameState game = gameInAuction();
+        RecordingListener listener = new RecordingListener();
+
+        try (AuctionBidManager manager =
+                new AuctionBidManager(game, Duration.ofSeconds(1), listener)) {
+            manager.openAuction(game.currentArtwork(), GameConfig.STARTING_PRICE);
+            assertTrue(manager.placeBid("alice", 50));
+            game.removePlayer("alice");
+            manager.playerLeft("alice");
+
+            assertEquals("NONE", listener.highestBidder);
+            assertEquals(GameConfig.STARTING_PRICE, listener.currentPrice);
+            assertTrue(manager.placeBid("bob", 10));
+            assertTrue(manager.closeAuction());
+            assertEquals("bob", listener.winner);
+            assertEquals(GameConfig.STARTING_PRICE + 10, listener.finalPrice);
+            assertTrue(game.findPlayer("bob").owns(game.currentArtwork()));
+        }
+    }
+
     private static GameState gameInAuction() {
         GameState game = new GameState();
         game.addPlayer("alice");

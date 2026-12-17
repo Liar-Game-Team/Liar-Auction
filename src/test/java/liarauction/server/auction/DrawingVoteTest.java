@@ -44,6 +44,21 @@ class DrawingVoteTest {
     }
 
     @Test
+    void voteFromRemainingArtistStillSelectsTheirDrawingAfterAnotherArtistLeaves() {
+        DrawingVote vote = new DrawingVote(new Random(1));
+        vote.submit("alice", ALICE);
+        vote.submit("bob", BOB);
+        vote.beginVoting();
+        vote.vote("bob", "bob");
+        vote.removePlayer("alice");
+
+        DrawingVote.Result result = vote.finishVoting();
+        assertFalse(result.revote());
+        assertEquals("bob", result.selection().artist());
+        assertEquals(1, vote.submittedCount());
+    }
+
+    @Test
     void rejectsMalformedBlankAndLateDrawings() {
         assertThrows(IllegalArgumentException.class, () -> new PixelDrawing("bad"));
         assertThrows(IllegalArgumentException.class, () -> new PixelDrawing("7".repeat(256)));

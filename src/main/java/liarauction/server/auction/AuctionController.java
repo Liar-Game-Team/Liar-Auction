@@ -34,7 +34,6 @@ import liarauction.server.RoundPhaseTimer;
  */
 public final class AuctionController {
 
-    private static final int STARTING_PRICE = 100;
     private static final int PLAYER_ARTWORK_ID = ArtworkCatalog.PLAYER_ARTWORK_ID;
 
     private final GameRoom room;
@@ -106,7 +105,7 @@ public final class AuctionController {
             public void onRoundStarted(int round, String title, String artist) {
                 synchronized (room) {
                     room.broadcast(Message.of(
-                            Protocol.START_ROUND, round, title, artist, STARTING_PRICE));
+                            Protocol.START_ROUND, round, title, artist, GameConfig.STARTING_PRICE));
                     if (selectedDrawing != null && game.currentArtwork().id() == PLAYER_ARTWORK_ID) {
                         room.broadcast(Message.of(Protocol.ROUND_DRAWING, round, selectedDrawing.drawing().pixels()));
                     }
@@ -119,7 +118,7 @@ public final class AuctionController {
                 // 입찰 lock → 방 lock 순서로 통일한다 (#44).
                 // 방 lock 안에서 openAuction을 부르면 입찰 스레드와 lock 순서가 엇갈려 교착 상태가 된다.
                 if (phase == Phase.AUCTION) {
-                    bidManager.openAuction(game.currentArtwork(), STARTING_PRICE);
+                    bidManager.openAuction(game.currentArtwork(), GameConfig.STARTING_PRICE);
                 }
                 synchronized (room) {
                     room.broadcast(Message.of(Protocol.PHASE, phase.name(), secondsRemaining));
@@ -228,11 +227,17 @@ public final class AuctionController {
         room.sendTo(player.nickname(), Message.of(Protocol.DRAWING_RESULT, artist + " 님의 그림에 투표했습니다."));
     }
 
-    /** 방 lock 안에서 호출한다. */
+    /** 퇴장한 플레이어의 입찰·그림·투표를 제거한다. */
     public void onPlayerLeft(String nickname) {
-        if (drawingVote != null) {
-            drawingVote.removePlayer(nickname);
-            requestBreakVoteWhenEveryoneSubmitted();
+        AuctionBidManager manager = bidManager;
+        if (manager != null) {
+            manager.playerLeft(nickname);
+        }
+        synchronized (room) {
+            if (drawingVote != null) {
+                drawingVote.removePlayer(nickname);
+                requestBreakVoteWhenEveryoneSubmitted();
+            }
         }
     }
 

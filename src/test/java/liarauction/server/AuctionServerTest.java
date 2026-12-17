@@ -381,7 +381,7 @@ class AuctionServerTest {
                 Message startB = bob.readUntil(Protocol.START_ROUND);
                 assertEquals(String.valueOf(round), startA.arg(0));
                 assertEquals(String.valueOf(round), startB.arg(0));
-                assertEquals("100", startA.arg(3));
+                assertEquals(String.valueOf(GameConfig.STARTING_PRICE), startA.arg(3));
 
                 Message itemsA = alice.readUntil(Protocol.ITEMS);
                 Message itemsB = bob.readUntil(Protocol.ITEMS);

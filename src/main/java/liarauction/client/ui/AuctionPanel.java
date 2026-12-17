@@ -31,6 +31,9 @@ public final class AuctionPanel extends JPanel {
     private final JLabel noticeLabel = new JLabel(" ", SwingConstants.CENTER);
     private final ArtworkCanvas artworkCanvas = new ArtworkCanvas();
     private final Map<Integer, JButton> bidButtons = new LinkedHashMap<>();
+    private int currentPrice;
+    private int currentCash;
+    private boolean auctionPhase;
     /** 입찰 버튼 줄 (게임 화면에서는 경매장 장면 밖, 아래에 둔다) */
     private final JPanel buttons;
     /** 작품 정보 글자 칸 너비 */
@@ -85,17 +88,26 @@ public final class AuctionPanel extends JPanel {
         titleLabel.setText(title);
         artistLabel.setText(artist);
         priceLabel.setText("현재가: " + GameConfig.money(startPrice));
+        currentPrice = startPrice;
         bidderLabel.setText("최고 입찰자: -");
         timeLabel.setText("남은 시간: -");
         noticeLabel.setText(" ");
-        setBiddingEnabled(false);
+        auctionPhase = false;
+        refreshBidButtons();
     }
 
     /** {@code UPDATE_BID} */
     public void updateBid(String bidder, int price) {
+        currentPrice = price;
         priceLabel.setText("현재가: " + GameConfig.money(price));
-        bidderLabel.setText("최고 입찰자: " + bidder);
+        bidderLabel.setText("최고 입찰자: " + (Protocol.NONE.equals(bidder) ? "-" : bidder));
         noticeLabel.setText(" ");
+        refreshBidButtons();
+    }
+
+    public void setCash(int cash) {
+        currentCash = cash;
+        refreshBidButtons();
     }
 
     public void showDrawing(PixelDrawing drawing) {
@@ -105,7 +117,8 @@ public final class AuctionPanel extends JPanel {
     /** {@code PHASE} */
     public void setAuctionPhase(Phase phase, int secondsRemaining) {
         timeLabel.setText("남은 시간: " + secondsRemaining + "초");
-        setBiddingEnabled(phase == Phase.AUCTION);
+        auctionPhase = phase == Phase.AUCTION;
+        refreshBidButtons();
     }
 
     /** {@code BID_REJECT} 등 안내 문구 */
@@ -198,7 +211,8 @@ public final class AuctionPanel extends JPanel {
     /** {@code ROUND_END} */
     public void showRoundEnd(String winner, int price) {
         showNotice(Protocol.NONE.equals(winner) ? "유찰" : winner + " 낙찰 (" + GameConfig.money(price) + ")");
-        setBiddingEnabled(false);
+        auctionPhase = false;
+        refreshBidButtons();
     }
 
     public void clear() {
@@ -206,13 +220,17 @@ public final class AuctionPanel extends JPanel {
         titleLabel.setText("-");
         artistLabel.setText("-");
         priceLabel.setText("현재가: -");
+        currentPrice = 0;
         bidderLabel.setText("최고 입찰자: -");
         timeLabel.setText("남은 시간: -");
         noticeLabel.setText(" ");
-        setBiddingEnabled(false);
+        auctionPhase = false;
+        refreshBidButtons();
     }
 
-    private void setBiddingEnabled(boolean enabled) {
-        bidButtons.values().forEach(button -> button.setEnabled(enabled));
+    private void refreshBidButtons() {
+        bidButtons.forEach((increment, button) ->
+                button.setEnabled(auctionPhase && currentPrice <= currentCash
+                        && increment <= currentCash - currentPrice));
     }
 }
