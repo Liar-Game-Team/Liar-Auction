@@ -149,6 +149,23 @@ public final class GamePanel extends JPanel {
         layers.add(duelWindow, JLayeredPane.DRAG_LAYER);
         layers.add(reveal, JLayeredPane.MODAL_LAYER);
         add(layers, BorderLayout.CENTER);
+        addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                updateInfoVisible();
+            }
+        });
+    }
+
+    /** 이보다 좁은 창에서는 결과를 볼 때 정보 창을 숨겨 표가 잘리지 않게 한다 (#95) */
+    private static final int NARROW_WIDTH = 900;
+
+    private void updateInfoVisible() {
+        boolean visible = !(showingResult && getWidth() < NARROW_WIDTH);
+        if (info.isVisible() != visible) {
+            info.setVisible(visible);
+            revalidate();
+        }
     }
 
     /** 게임 화면은 꽉 채우고, 채팅창은 처음엔 왼쪽 아래에 두고 그 뒤로는 사용자가 옮긴 자리 (화면 안으로만) */
@@ -163,6 +180,7 @@ public final class GamePanel extends JPanel {
         private final DuelWindow duelWindow;
         private final FullScreenReveal reveal;
         private boolean placed;
+        private int lastHeight;
 
         FloatLayout(JPanel board, FloatingChat chat, OwnedArtworksWindow ownedWindow, InfoPanel info,
                 JPanel details, CertificateScroll scroll, StealPicker stealPicker, DuelWindow duelWindow,
@@ -190,8 +208,10 @@ public final class GamePanel extends JPanel {
                 placed = true;
             } else {
                 chat.setSize(size);
-                chat.keepInside();
+                // 창 높이가 바뀌면 아래쪽에서의 거리를 유지해 참가자를 가리지 않게 (#95)
+                chat.moveTo(chat.getX(), chat.getY() + h - lastHeight);
             }
+            lastHeight = h;
             // 보유 작품 창은 오른쪽 정보 창 바로 왼쪽, 아래쪽 (버튼 옆)
             Dimension owned = OwnedArtworksWindow.SIZE;
             int ow = Math.min(owned.width, w - 20);
@@ -210,8 +230,9 @@ public final class GamePanel extends JPanel {
             Dimension s = CertificateScroll.SIZE;
             int sw = Math.min(s.width, w - 20);
             int sh = Math.min(s.height, h - 20);
-            scroll.setBounds(clamp(text.x + (text.width - sw) / 2, w - sw - 10),
-                    clamp(text.y + (text.height - sh) / 2, h - sh - 10), sw, sh);
+            // 글자 칸이 그림 아래에 있으면(좁은 창) 그림을 덮지 않게 글자 칸 위쪽에 맞춘다
+            int sy = text.height < sh / 2 ? text.y : text.y + (text.height - sh) / 2;
+            scroll.setBounds(clamp(text.x + (text.width - sw) / 2, w - sw - 10), clamp(sy, h - sh - 10), sw, sh);
             int stageCenter = (w - info.getPreferredSize().width - 24) / 2;
             // 뺏기 대상 고르기는 아이템 함 왼쪽, 결투 창은 경매장 가운데
             Dimension p = StealPicker.SIZE;
@@ -342,6 +363,7 @@ public final class GamePanel extends JPanel {
             resultBoard = null;
         }
         showingResult = false;
+        updateInfoVisible();
         setFullStage(false);
         endBar.setVisible(false);
         auction.clear();
@@ -611,6 +633,7 @@ public final class GamePanel extends JPanel {
             return;
         }
         showingResult = show;
+        updateInfoVisible();
         stageCards.show(stageContent, show ? "result" : "auction");
         setFullStage(show);
         endBar.resultButton.setText(show ? "경매장 보기" : "결과 보기");

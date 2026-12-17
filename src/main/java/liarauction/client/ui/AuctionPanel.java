@@ -2,7 +2,6 @@ package liarauction.client.ui;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
-import java.awt.GridLayout;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -59,18 +58,18 @@ public final class AuctionPanel extends JPanel {
         noticeLabel.setFont(Theme.BOLD.deriveFont(16f));
 
         // 경매장 벽에 걸린 모습 (#76): 금박 액자는 그림에만 두르고, 글자는 벽 위에 바로 (어두운 판 없이)
-        JPanel card = Theme.clear(new JPanel(new BorderLayout(18, 0)));
-        // 그림이 글자에 밀려 작아지지 않게, 글자는 그림 오른쪽에 둔다
-        details = Theme.clear(new JPanel(new GridLayout(6, 1, 4, 4)));
-        details.setPreferredSize(new java.awt.Dimension(DETAILS_WIDTH, 0));
+        // 글자는 그림 오른쪽, 창이 좁으면 그림 아래 (#95)
+        details = Theme.clear(new JPanel(new RowsLayout()));
         details.add(titleLabel);
         details.add(artistLabel);
         details.add(priceLabel);
         details.add(bidderLabel);
         details.add(timeLabel);
         details.add(noticeLabel);
-        card.add(framed(artworkCanvas), BorderLayout.CENTER);
-        card.add(details, BorderLayout.EAST);
+        JPanel frame = framed(artworkCanvas);
+        JPanel card = Theme.clear(new JPanel(new CardLayout(frame)));
+        card.add(frame);
+        card.add(details);
         add(card, BorderLayout.CENTER);
 
         buttons = Theme.clear(new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 6)));
@@ -156,6 +155,119 @@ public final class AuctionPanel extends JPanel {
     /** 입찰 버튼 줄. 게임 화면이 장면 아래로 옮겨 붙인다 (#76) */
     JPanel bidBar() {
         return buttons;
+    }
+
+    /**
+     * 그림과 글자 칸 자리 (#95). 보통은 글자가 그림 오른쪽이고, 창이 좁아 그렇게 하면 그림이 많이 작아질 때만
+     * 글자를 그림 아래로 내린다. 남은 시간은 위쪽 상태줄에도 있으므로 아래로 내릴 때는 뺀다.
+     */
+    private final class CardLayout implements java.awt.LayoutManager {
+        private static final int GAP = 18;
+        private final JPanel frame;
+
+        CardLayout(JPanel frame) {
+            this.frame = frame;
+        }
+
+        @Override
+        public void layoutContainer(java.awt.Container parent) {
+            int w = parent.getWidth();
+            int h = parent.getHeight();
+            int beside = Math.min(w - DETAILS_WIDTH - GAP, h * 4 / 3);
+            int above = Math.min(w, (h - LOW_DETAILS_HEIGHT) * 4 / 3);
+            boolean low = above > beside * 1.25;
+            timeLabel.setVisible(!low);
+            if (low) {
+                int top = Math.max(0, h - LOW_DETAILS_HEIGHT);
+                frame.setBounds(0, 0, w, top);
+                details.setBounds(0, top, w, h - top);
+            } else {
+                int left = Math.max(0, w - DETAILS_WIDTH - GAP);
+                frame.setBounds(0, 0, left, h);
+                details.setBounds(w - DETAILS_WIDTH, 0, DETAILS_WIDTH, h);
+            }
+            fitTitle(details.getWidth(), low ? LOW_TITLE_SIZE : Theme.ARTWORK.getSize());
+        }
+
+        @Override
+        public java.awt.Dimension preferredLayoutSize(java.awt.Container parent) {
+            java.awt.Dimension art = frame.getPreferredSize();
+            return new java.awt.Dimension(art.width + GAP + DETAILS_WIDTH, art.height);
+        }
+
+        @Override
+        public java.awt.Dimension minimumLayoutSize(java.awt.Container parent) {
+            return frame.getMinimumSize();
+        }
+
+        @Override
+        public void addLayoutComponent(String name, java.awt.Component comp) {
+        }
+
+        @Override
+        public void removeLayoutComponent(java.awt.Component comp) {
+        }
+    }
+
+    /** 글자 줄을 위에서 아래로: 줄마다 글자 높이만큼 주고 남는 높이는 똑같이 나눈다. 숨긴 줄은 건너뛴다 */
+    private static final class RowsLayout implements java.awt.LayoutManager {
+        @Override
+        public void layoutContainer(java.awt.Container parent) {
+            int rows = 0;
+            int used = 0;
+            for (java.awt.Component c : parent.getComponents()) {
+                if (c.isVisible()) {
+                    rows++;
+                    used += c.getPreferredSize().height;
+                }
+            }
+            if (rows == 0) {
+                return;
+            }
+            double extra = (parent.getHeight() - used) / (double) rows;
+            double y = 0;
+            for (java.awt.Component c : parent.getComponents()) {
+                if (c.isVisible()) {
+                    double h = Math.max(0, c.getPreferredSize().height + extra);
+                    c.setBounds(0, (int) y, parent.getWidth(), (int) h);
+                    y += h;
+                }
+            }
+        }
+
+        @Override
+        public java.awt.Dimension preferredLayoutSize(java.awt.Container parent) {
+            return new java.awt.Dimension(DETAILS_WIDTH, LOW_DETAILS_HEIGHT);
+        }
+
+        @Override
+        public java.awt.Dimension minimumLayoutSize(java.awt.Container parent) {
+            return new java.awt.Dimension(0, 0);
+        }
+
+        @Override
+        public void addLayoutComponent(String name, java.awt.Component comp) {
+        }
+
+        @Override
+        public void removeLayoutComponent(java.awt.Component comp) {
+        }
+    }
+
+    /** 글자를 그림 아래로 내렸을 때의 칸 높이와 제목 크기 */
+    private static final int LOW_DETAILS_HEIGHT = 134;
+    private static final int LOW_TITLE_SIZE = 22;
+    private static final int MIN_TITLE_SIZE = 15;
+
+    /** 긴 제목이 잘리지 않게 칸 너비에 맞춰 글자를 줄인다 */
+    private void fitTitle(int width, int size) {
+        java.awt.Font font = Theme.ARTWORK.deriveFont((float) size);
+        while (size > MIN_TITLE_SIZE && titleLabel.getFontMetrics(font).stringWidth(titleLabel.getText()) > width) {
+            font = Theme.ARTWORK.deriveFont((float) --size);
+        }
+        if (!font.equals(titleLabel.getFont())) {
+            titleLabel.setFont(font);
+        }
     }
 
     /** 그림 비율(4:3)에 딱 맞는 금박 액자, 남는 자리 가운데에 */

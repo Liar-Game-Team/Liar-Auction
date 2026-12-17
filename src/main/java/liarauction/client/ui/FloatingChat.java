@@ -167,11 +167,6 @@ public final class FloatingChat extends JPanel {
         setLocation(x, y);
     }
 
-    /** 부모 크기가 바뀌어도 화면 안에 남게 */
-    void keepInside() {
-        moveTo(getX(), getY());
-    }
-
     private void onNewLine() {
         previewLabel.setText(shorten(chat.lastLine(), 34));
         if (!expanded) {
