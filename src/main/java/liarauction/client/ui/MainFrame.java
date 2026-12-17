@@ -142,7 +142,10 @@ public final class MainFrame extends JFrame {
     private void onDisconnect() {
         connection = null;
         gamePanel.stop();
-        JOptionPane.showMessageDialog(this, "서버와 연결이 끊어졌습니다.", "연결 끊김", JOptionPane.WARNING_MESSAGE);
+        String message = screen.equals(GAME)
+                ? "게임 중 서버와 연결이 끊어졌습니다. 진행 중인 게임은 종료되었을 수 있습니다. 로그인 화면으로 돌아갑니다."
+                : "서버와 연결이 끊어졌습니다. 로그인 화면으로 돌아갑니다.";
+        JOptionPane.showMessageDialog(this, message, "연결 끊김", JOptionPane.WARNING_MESSAGE);
         loginPanel.reset();
         show(LOGIN);
     }

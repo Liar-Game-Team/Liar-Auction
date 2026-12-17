@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.List;
 import liarauction.common.GameState;
 import liarauction.common.Message;
 import liarauction.common.Phase;
@@ -83,6 +84,99 @@ class PlayerDrawingIntegrationTest {
             assertTrue(alice.readUntil(Protocol.DRAWING_RESULT).arg(0).contains("투표를 건너뜁니다"));
             assertEquals(5, alice.readUntil(Protocol.START_ROUND).intArg(0));
             assertTrue(System.nanoTime() - skipStarted < Duration.ofMillis(1700).toNanos());
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test
+    @Timeout(10)
+    void leavingDuringBreakRemovesSubmittedDrawingBeforeVotingStarts() throws Exception {
+        AuctionServer server = new AuctionServer(0, new AuctionTiming(
+                Duration.ofMillis(25), Duration.ofMillis(10), Duration.ofMillis(10),
+                Duration.ofMillis(50), Duration.ofMillis(10), Duration.ofMillis(10),
+                Duration.ofSeconds(1), Duration.ofMillis(250)));
+        server.start();
+        try (TestClient alice = new TestClient(server.getPort()).login("alice");
+             TestClient bob = new TestClient(server.getPort()).login("bob");
+             TestClient charlie = new TestClient(server.getPort()).login("charlie")) {
+            int roomId = alice.createRoom("방");
+            bob.joinRoom(roomId);
+            charlie.joinRoom(roomId);
+            TestClient.startGame(alice, bob, charlie);
+            awaitPhase(alice, Phase.BREAK_TIME);
+            awaitPhase(bob, Phase.BREAK_TIME);
+            awaitPhase(charlie, Phase.BREAK_TIME);
+
+            alice.send(Message.of(Protocol.REQ_DRAWING, "1".repeat(256)));
+            assertTrue(alice.readUntil(Protocol.DRAWING_RESULT).arg(0).contains("제출"));
+            alice.send(Message.of(Protocol.REQ_LEAVE_ROOM));
+            assertEquals(Protocol.ROOM_LEFT, alice.readUntil(Protocol.ROOM_LEFT).command());
+            assertEquals(Message.of(Protocol.PLAYER_LEFT, "alice"), bob.readUntil(Protocol.PLAYER_LEFT));
+            assertEquals(Message.of(Protocol.PLAYER_LEFT, "alice"), charlie.readUntil(Protocol.PLAYER_LEFT));
+
+            bob.send(Message.of(Protocol.REQ_DRAWING, "2".repeat(256)));
+            charlie.send(Message.of(Protocol.REQ_DRAWING, "3".repeat(256)));
+            assertTrue(bob.readUntil(Protocol.DRAWING_RESULT).arg(0).contains("제출"));
+            assertTrue(charlie.readUntil(Protocol.DRAWING_RESULT).arg(0).contains("제출"));
+            assertEquals(2, bob.readUntil(Protocol.DRAWING_VOTE_START).intArg(0));
+            assertEquals(2, charlie.readUntil(Protocol.DRAWING_VOTE_START).intArg(0));
+
+            List<String> candidates = List.of(
+                    bob.readUntil(Protocol.DRAWING_CANDIDATE).arg(0),
+                    bob.readUntil(Protocol.DRAWING_CANDIDATE).arg(0));
+            assertEquals(List.of("bob", "charlie"), candidates);
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test
+    @Timeout(10)
+    void leavingDuringVotingRemovesDepartedArtistAndTheirVote() throws Exception {
+        AuctionServer server = new AuctionServer(0, new AuctionTiming(
+                Duration.ofMillis(25), Duration.ofMillis(10), Duration.ofMillis(10),
+                Duration.ofMillis(50), Duration.ofMillis(10), Duration.ofMillis(10),
+                Duration.ofSeconds(1), Duration.ofMillis(250)));
+        server.start();
+        try (TestClient alice = new TestClient(server.getPort()).login("alice");
+             TestClient bob = new TestClient(server.getPort()).login("bob");
+             TestClient charlie = new TestClient(server.getPort()).login("charlie")) {
+            int roomId = alice.createRoom("방");
+            bob.joinRoom(roomId);
+            charlie.joinRoom(roomId);
+            TestClient.startGame(alice, bob, charlie);
+            awaitPhase(alice, Phase.BREAK_TIME);
+            awaitPhase(bob, Phase.BREAK_TIME);
+            awaitPhase(charlie, Phase.BREAK_TIME);
+
+            alice.send(Message.of(Protocol.REQ_DRAWING, "1".repeat(256)));
+            bob.send(Message.of(Protocol.REQ_DRAWING, "2".repeat(256)));
+            charlie.send(Message.of(Protocol.REQ_DRAWING, "3".repeat(256)));
+            alice.readUntil(Protocol.DRAWING_RESULT);
+            bob.readUntil(Protocol.DRAWING_RESULT);
+            charlie.readUntil(Protocol.DRAWING_RESULT);
+            for (TestClient client : List.of(alice, bob, charlie)) {
+                assertEquals(3, client.readUntil(Protocol.DRAWING_VOTE_START).intArg(0));
+                client.readUntil(Protocol.DRAWING_CANDIDATE);
+                client.readUntil(Protocol.DRAWING_CANDIDATE);
+                client.readUntil(Protocol.DRAWING_CANDIDATE);
+            }
+
+            alice.send(Message.of(Protocol.REQ_DRAWING_VOTE, "alice"));
+            assertTrue(alice.readUntil(Protocol.DRAWING_RESULT).arg(0).contains("투표"));
+            alice.send(Message.of(Protocol.REQ_LEAVE_ROOM));
+            assertEquals(Protocol.ROOM_LEFT, alice.readUntil(Protocol.ROOM_LEFT).command());
+            assertEquals(Message.of(Protocol.PLAYER_LEFT, "alice"), bob.readUntil(Protocol.PLAYER_LEFT));
+            assertEquals(Message.of(Protocol.PLAYER_LEFT, "alice"), charlie.readUntil(Protocol.PLAYER_LEFT));
+
+            bob.send(Message.of(Protocol.REQ_DRAWING_VOTE, "charlie"));
+            charlie.send(Message.of(Protocol.REQ_DRAWING_VOTE, "charlie"));
+            assertTrue(bob.readUntil(Protocol.DRAWING_RESULT).arg(0).contains("투표"));
+            assertTrue(charlie.readUntil(Protocol.DRAWING_RESULT).arg(0).contains("투표"));
+            Message drawing = bob.readUntil(Protocol.ROUND_DRAWING);
+            assertEquals(5, drawing.intArg(0));
+            assertEquals("3".repeat(256), drawing.arg(1));
         } finally {
             server.stop();
         }

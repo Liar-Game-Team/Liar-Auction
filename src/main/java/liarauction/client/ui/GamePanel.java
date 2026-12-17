@@ -353,6 +353,7 @@ public final class GamePanel extends JPanel {
         info.clear();
         info.setTotalRounds(totalRounds);
         status.startGame(myName, players, startCash, totalRounds);
+        auction.setCash(startCash);
         host.clear();
         host.say(script.welcome(players.size(), totalRounds));
         chat.addSystem(players.size() + "명 게임 시작 (" + String.join(", ", players) + "), 총 "
@@ -448,7 +449,12 @@ public final class GamePanel extends JPanel {
                     }
                     players.roundEnded(currentRound, msg.arg(0));
                 }
-                case Protocol.UPDATE_CASH -> status.setCash(msg.arg(0), msg.intArg(1));
+                case Protocol.UPDATE_CASH -> {
+                    status.setCash(msg.arg(0), msg.intArg(1));
+                    if (myName.equals(msg.arg(0))) {
+                        auction.setCash(msg.intArg(1));
+                    }
+                }
                 case Protocol.PLAYER_LEFT -> {
                     status.removePlayer(msg.arg(0));
                     drawing.removeCandidate(msg.arg(0));

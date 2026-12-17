@@ -63,6 +63,7 @@ class AuctionPanelTest {
 
         SwingUtilities.invokeAndWait(() -> {
             AuctionPanel panel = new AuctionPanel(sent::set);
+            panel.setCash(160);
             panel.showArtwork("별이 빛나는 밤", "고흐", 100);
             panel.updateBid("alice", 150);
             panel.setAuctionPhase(Phase.REVEAL, 3);
@@ -85,6 +86,13 @@ class AuctionPanelTest {
                     .filter(button -> button.getText().equals("+50"))
                     .findFirst()
                     .orElseThrow();
+            assertFalse(bidButton.isEnabled(), "+50 would exceed the available cash");
+            JButton affordableButton = buttons.stream()
+                    .filter(button -> button.getText().equals("+10"))
+                    .findFirst()
+                    .orElseThrow();
+            assertTrue(affordableButton.isEnabled());
+            panelRef[0].setCash(200);
             assertTrue(bidButton.isEnabled());
             bidButton.doClick();
             assertEquals(Message.of(Protocol.REQ_BID, 50), sent.get());

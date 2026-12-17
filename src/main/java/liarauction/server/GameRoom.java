@@ -217,6 +217,8 @@ public final class GameRoom {
     /** 방을 나간다 (방 나가기 또는 접속 끊김). 마지막 사람이 나가면 방이 닫힌다. */
     void leave(ClientHandler handler) {
         String nickname;
+        boolean wasInGame;
+        boolean stopGame = false;
         synchronized (this) {
             if (!sessions.remove(handler)) {
                 return;
@@ -227,22 +229,26 @@ public final class GameRoom {
             returnedEarly.remove(nickname);
             characters.remove(nickname);
             state.removePlayer(nickname);
-            auction.onPlayerLeft(nickname);
             info.onPlayerLeft(nickname);
             if (sessions.isEmpty()) {
                 closed = true;
             }
-            if (!inGame()) {
+            wasInGame = inGame();
+            if (!wasInGame) {
                 broadcastRoomState();
-                return;
+            } else {
+                // 게임 중: 나간 사람만 빼고 계속, 2명 미만이면 방 대기 상태로
+                broadcast(Message.of(Protocol.PLAYER_LEFT, nickname));
+                AuctionServer.log("게임 중 퇴장: #" + id + " " + nickname + ", 남은 인원 " + sessions.size());
+                if (sessions.size() < GameConfig.MIN_PLAYERS && !resetting) {
+                    resetting = true;
+                    stopGame = true;
+                }
             }
-            // 게임 중: 나간 사람만 빼고 계속, 2명 미만이면 방 대기 상태로
-            broadcast(Message.of(Protocol.PLAYER_LEFT, nickname));
-            AuctionServer.log("게임 중 퇴장: #" + id + " " + nickname + ", 남은 인원 " + sessions.size());
-            if (sessions.size() >= GameConfig.MIN_PLAYERS || resetting) {
-                return;
-            }
-            resetting = true;
+        }
+        auction.onPlayerLeft(nickname);
+        if (!wasInGame || !stopGame) {
+            return;
         }
         stopControllers();
         synchronized (this) {
