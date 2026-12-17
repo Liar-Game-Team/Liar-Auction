@@ -110,6 +110,29 @@ class AuctionPanelTest {
         assertEquals("입찰할 수 없습니다.", AuctionPanel.bidRejectionText("UNRECOGNIZED_REASON"));
     }
 
+    @Test
+    void anotherBidDoesNotEraseTheRejectionAtOnce() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            AuctionPanel panel = new AuctionPanel(m -> { });
+            panel.showArtwork("작품", "작가", 100);
+            panel.setAuctionPhase(Phase.AUCTION, 20);
+            panel.showBidRejection("INSUFFICIENT_CASH");
+            panel.updateBid("alice", 150);
+            assertTrue(hasText(panel, "현금이 부족합니다."), "다른 사람이 입찰해도 잠깐 남는다");
+            panel.showRoundEnd("alice", 150);
+            assertFalse(hasText(panel, "현금이 부족합니다."));
+            assertTrue(hasText(panel, "alice 낙찰"));
+            panel.showArtwork("작품 2", "작가", 100);
+            assertFalse(hasText(panel, "alice 낙찰"));
+        });
+    }
+
+    private static boolean hasText(AuctionPanel panel, String text) {
+        List<JLabel> labels = new ArrayList<>();
+        collectComponents(panel, labels, new ArrayList<>());
+        return labels.stream().anyMatch(label -> label.getText().contains(text));
+    }
+
     private static void collectComponents(
             Container parent, List<JLabel> labels, List<JButton> buttons) {
         for (Component component : parent.getComponents()) {

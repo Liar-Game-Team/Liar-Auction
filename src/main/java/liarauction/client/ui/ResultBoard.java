@@ -275,7 +275,8 @@ public final class ResultBoard extends JPanel {
                 lines.add("지금 보유 " + who(artwork.owner(), myName));
             }
 
-            StringBuilder html = new StringBuilder("<html><div style='width:170px'>");
+            // 기본 창 크기의 카드 너비에 맞춘 글자 너비: 넘치는 글자는 잘리지 않고 다음 줄로
+            StringBuilder html = new StringBuilder("<html><div style='width:115px'>");
             html.append("<b>").append(esc(lines.get(0))).append("</b><br>");
             html.append("<font color='").append(hex(Theme.TEXT_DIM)).append("'>").append(esc(artwork.artist()))
                     .append("</font> <font color='").append(gradeHex).append("'><b>[").append(esc(artwork.grade()))
@@ -284,8 +285,8 @@ public final class ResultBoard extends JPanel {
             html.append(esc(valueText));
             if (!profit.isEmpty()) {
                 int diff = artwork.value() - sale.price();
-                html.append(" <font color='").append(hex(diff > 0 ? Theme.GOOD : diff < 0 ? Theme.BAD : Theme.TEXT_DIM))
-                        .append("'>(").append(esc(profit)).append(")</font>");
+                html.append("<br><font color='").append(hex(diff > 0 ? Theme.GOOD : diff < 0 ? Theme.BAD : Theme.TEXT_DIM))
+                        .append("'>").append(esc(profit)).append("</font>");
             }
             if (moved) {
                 html.append("<br><font color='").append(hex(Theme.GOLD)).append("'>")

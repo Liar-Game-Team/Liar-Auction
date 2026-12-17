@@ -48,6 +48,9 @@ public final class AuctionPanel extends JPanel {
     private final BidCountdown countdown = new BidCountdown(System::nanoTime);
     private final Timer countdownTimer = new Timer(100, e -> tickCountdown());
     private int shownSeconds = -1;
+    /** 거부 문구를 다른 사람의 입찰이 바로 지우지 않게 잠깐 남긴다 (#14) */
+    private static final int REJECTION_MILLIS = 2_000;
+    private final Timer rejectionTimer = new Timer(REJECTION_MILLIS, e -> showNotice(null));
     private Runnable onLastSecond = () -> { };
     /** 현재가가 바뀌면 잠깐 밝게 */
     private static final long FLASH = 700_000_000L;
@@ -62,6 +65,7 @@ public final class AuctionPanel extends JPanel {
 
     public AuctionPanel(Consumer<Message> sender) {
         super(new BorderLayout(8, 8));
+        rejectionTimer.setRepeats(false);
         Objects.requireNonNull(sender, "sender");
         Theme.clear(this);
 
@@ -113,7 +117,7 @@ public final class AuctionPanel extends JPanel {
         stopCountdown();
         bidderLabel.setText("최고 입찰자: -");
         timeLabel.setText("남은 시간: -");
-        noticeLabel.setText(" ");
+        showNotice(null);
         auctionPhase = false;
         refreshBidButtons();
     }
@@ -123,7 +127,9 @@ public final class AuctionPanel extends JPanel {
         currentPrice = price;
         priceLabel.setText("현재가: " + GameConfig.money(price));
         bidderLabel.setText("최고 입찰자: " + (Protocol.NONE.equals(bidder) ? "-" : bidder));
-        noticeLabel.setText(" ");
+        if (!rejectionTimer.isRunning()) {
+            noticeLabel.setText(" ");
+        }
         if (Protocol.NONE.equals(bidder)) {
             countdown.bidCancelled();
         } else {
@@ -245,6 +251,7 @@ public final class AuctionPanel extends JPanel {
 
     /** {@code BID_REJECT} 등 안내 문구 */
     public void showNotice(String text) {
+        rejectionTimer.stop();
         // 좁은 칸에서도 잘리지 않게 줄바꿈
         noticeLabel.setText(text == null || text.isBlank() ? " "
                 : "<html><div style='text-align:center'>" + escape(text) + "</div></html>");
@@ -252,6 +259,7 @@ public final class AuctionPanel extends JPanel {
 
     void showBidRejection(String reason) {
         showNotice(bidRejectionText(reason));
+        rejectionTimer.restart();
     }
 
     static String bidRejectionText(String reason) {
@@ -465,7 +473,7 @@ public final class AuctionPanel extends JPanel {
         stopCountdown();
         bidderLabel.setText("최고 입찰자: -");
         timeLabel.setText("남은 시간: -");
-        noticeLabel.setText(" ");
+        showNotice(null);
         auctionPhase = false;
         refreshBidButtons();
     }
