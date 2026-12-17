@@ -9,9 +9,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.LongSupplier;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
+import javax.swing.Timer;
 import liarauction.common.Avatar;
 import liarauction.common.Protocol;
 
@@ -22,10 +24,25 @@ final class PlayerGallery extends JPanel {
     /** 닉네임 → 캐릭터 (#75) */
     private final Map<String, Avatar> avatars = new java.util.HashMap<>();
     private final Set<Integer> settledRounds = new HashSet<>();
+    /** 캐릭터 반응 (#99, #100): 낙찰·결투 승리는 기뻐하기, 유찰·결투 패배는 실망하기 */
+    enum Mood { CALM, HAPPY, SAD }
+
+    static final long REACTION = 2_600_000_000L;
+    private final Map<String, Mood> moods = new java.util.HashMap<>();
+    /** 팻말을 들고 있는 사람 (지금 최고 입찰자), 없으면 null */
+    private String paddle;
+    private final LongSupplier nanoTime;
+    private long reactionStarted;
+    private final Timer reactionTimer = new Timer(40, e -> tickReaction());
     private String myName;
 
     PlayerGallery() {
+        this(System::nanoTime);
+    }
+
+    PlayerGallery(LongSupplier nanoTime) {
         super(new GridLayout(1, 0, 6, 0));
+        this.nanoTime = nanoTime;
         Theme.clear(this);
     }
 
@@ -39,11 +56,60 @@ final class PlayerGallery extends JPanel {
         artworkCounts.clear();
         settledRounds.clear();
         avatars.clear();
+        calm();
         for (int i = 0; i < players.size(); i++) {
             artworkCounts.put(players.get(i), 0);
             avatars.put(players.get(i), i < characters.size() ? characters.get(i) : Avatar.defaultFor(i));
         }
         refresh();
+    }
+
+    /** 최고 입찰자가 팻말을 든다. 입찰이 취소되면 {@code NONE} */
+    void topBidder(String nickname) {
+        paddle = artworkCounts.containsKey(nickname) ? nickname : null;
+        repaint();
+    }
+
+    /** 새 라운드: 팻말을 내리고 가만히 */
+    void calm() {
+        paddle = null;
+        moods.clear();
+        reactionTimer.stop();
+        repaint();
+    }
+
+    /** 결투 결과. 구경하는 사람은 그대로 */
+    void duelEnded(String winner, String attacker, String defender) {
+        if (Protocol.NONE.equals(winner)) {
+            return;
+        }
+        react(Map.of(winner, Mood.HAPPY, winner.equals(attacker) ? defender : attacker, Mood.SAD));
+    }
+
+    private void react(Map<String, Mood> reactions) {
+        moods.clear();
+        moods.putAll(reactions);
+        reactionStarted = nanoTime.getAsLong();
+        reactionTimer.restart();
+        repaint();
+    }
+
+    void tickReaction() {
+        if (nanoTime.getAsLong() - reactionStarted >= REACTION) {
+            moods.clear();
+            reactionTimer.stop();
+        }
+        repaint();
+    }
+
+    /** 지금 반응 (테스트용) */
+    Mood moodOf(String nickname) {
+        return moods.getOrDefault(nickname, Mood.CALM);
+    }
+
+    /** 팻말을 든 사람 (테스트용), 없으면 null */
+    String paddleHolder() {
+        return paddle;
     }
 
     /** 캐릭터 (테스트용) */
@@ -59,6 +125,14 @@ final class PlayerGallery extends JPanel {
             artworkCounts.put(winner, artworkCounts.get(winner) + 1);
         }
         refresh();
+        paddle = null;
+        Map<String, Mood> reactions = new java.util.HashMap<>();
+        if (Protocol.NONE.equals(winner)) {
+            artworkCounts.keySet().forEach(name -> reactions.put(name, Mood.SAD));
+        } else {
+            reactions.put(winner, Mood.HAPPY);
+        }
+        react(reactions);
     }
 
     /** 결투로 작품 한 점이 넘어갔을 때 (#50) */
@@ -79,6 +153,9 @@ final class PlayerGallery extends JPanel {
 
     void removePlayer(String nickname) {
         artworkCounts.remove(nickname);
+        if (nickname.equals(paddle)) {
+            paddle = null;
+        }
         refresh();
     }
 
@@ -87,7 +164,7 @@ final class PlayerGallery extends JPanel {
         int index = 0;
         for (Map.Entry<String, Integer> entry : artworkCounts.entrySet()) {
             JPanel card = Theme.clear(new JPanel(new java.awt.BorderLayout()));
-            card.add(new AnimalSeat(avatars.getOrDefault(entry.getKey(), Avatar.defaultFor(index))),
+            card.add(new AnimalSeat(entry.getKey(), avatars.getOrDefault(entry.getKey(), Avatar.defaultFor(index))),
                     java.awt.BorderLayout.CENTER);
             index++;
             String name = entry.getKey() + (entry.getKey().equals(myName) ? " (나)" : "");
@@ -102,10 +179,12 @@ final class PlayerGallery extends JPanel {
     }
 
     /** 경매사와 작품을 바라보는 뒷모습 (#75, #76) */
-    static final class AnimalSeat extends JPanel {
+    final class AnimalSeat extends JPanel {
+        private final String nickname;
         private final Avatar avatar;
 
-        AnimalSeat(Avatar avatar) {
+        AnimalSeat(String nickname, Avatar avatar) {
+            this.nickname = nickname;
             this.avatar = avatar;
             setOpaque(false);
             setPreferredSize(new Dimension(80, 72));
@@ -115,7 +194,23 @@ final class PlayerGallery extends JPanel {
         protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
             int size = Math.min(getWidth(), getHeight());
-            AnimalPainter.paint((Graphics2D) graphics, avatar, true, (getWidth() - size) / 2, getHeight() - size, size);
+            int x = (getWidth() - size) / 2;
+            int y = getHeight() - size;
+            Graphics2D g = (Graphics2D) graphics;
+            Mood mood = moodOf(nickname);
+            double t = (nanoTime.getAsLong() - reactionStarted) / 1e9;
+            if (mood == Mood.HAPPY) {
+                // 두 팔을 들고 폴짝폴짝
+                int jump = (int) (size * 0.13 * Math.abs(Math.sin(t * Math.PI * 2.2)));
+                AnimalPainter.paintCheer(g, avatar, x, y - jump, size, t);
+            } else if (mood == Mood.SAD) {
+                AnimalPainter.paintSad(g, avatar, x, y, size, t);
+            } else {
+                AnimalPainter.paint(g, avatar, true, x, y, size);
+            }
+            if (nickname.equals(paddle)) {
+                AnimalPainter.paintPaddle(g, avatar, x, y, size);
+            }
         }
     }
 }

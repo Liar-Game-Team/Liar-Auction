@@ -54,6 +54,82 @@ final class AnimalPainter {
         }
     }
 
+    /** 기뻐하는 뒷모습 (#100): 두 팔을 들고 금빛 반짝이. t는 시작한 뒤 지난 초 */
+    static void paintCheer(Graphics2D g0, Avatar avatar, int x, int y, int size, double t) {
+        Graphics2D g = scaled(g0, x, y, size);
+        try {
+            Color fur = FUR[avatar.color() % FUR.length];
+            arm(g, fur, 27, 66, 12, 34);
+            arm(g, fur, 73, 66, 88, 34);
+            paintBack(g, avatar.species(), fur);
+            g.setColor(Theme.GOLD_LIGHT);
+            for (int i = 0; i < 6; i++) {
+                double phase = (t * 1.4 + i / 6.0) % 1;
+                int sx = (int) (50 + Math.cos(i * 1.9) * (26 + 22 * phase));
+                int sy = (int) (30 - 24 * phase + (i % 2) * 12);
+                int r = (int) Math.round(4 * (1 - phase)) + 1;
+                g.fillPolygon(new int[] {sx, sx + r, sx, sx - r}, new int[] {sy - 2 * r, sy, sy + 2 * r, sy}, 4);
+            }
+        } finally {
+            g.dispose();
+        }
+    }
+
+    /** 실망한 뒷모습 (#100): 몸이 내려앉고 땀방울 */
+    static void paintSad(Graphics2D g0, Avatar avatar, int x, int y, int size, double t) {
+        double sink = Math.min(1, t / 0.35);
+        Graphics2D g = scaled(g0, x, y, size);
+        try {
+            g.translate(50, 100);
+            g.scale(1 + 0.03 * sink, 1 - 0.14 * sink);
+            g.translate(-50, -100);
+            paintBack(g, avatar.species(), FUR[avatar.color() % FUR.length]);
+            int drop = (int) (8 * ((t * 0.8) % 1));
+            g.setColor(new Color(0x7F, 0xC4, 0xEE));
+            g.fillOval(73, 26 + drop, 8, 9);
+            g.fillPolygon(new int[] {73, 77, 81}, new int[] {30 + drop, 19 + drop, 30 + drop}, 3);
+        } finally {
+            g.dispose();
+        }
+    }
+
+    /** 입찰 팻말 (#99): 오른손에 들고 있는 금테 원판 */
+    static void paintPaddle(Graphics2D g0, Avatar avatar, int x, int y, int size) {
+        Graphics2D g = scaled(g0, x, y, size);
+        try {
+            g.setStroke(new BasicStroke(4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setColor(new Color(0x7A, 0x4E, 0x2C));
+            g.drawLine(86, 54, 86, 24);
+            arm(g, FUR[avatar.color() % FUR.length], 73, 68, 86, 48);
+            g.setColor(Theme.GOLD);
+            g.fillOval(71, 0, 30, 30);
+            g.setColor(new Color(0xF8, 0xF0, 0xDC));
+            g.fillOval(74, 3, 24, 24);
+            g.setColor(new Color(0xB0, 0x24, 0x2C));
+            g.setStroke(new BasicStroke(3.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.drawPolyline(new int[] {80, 86, 92}, new int[] {16, 9, 16}, 3);
+            g.drawLine(86, 10, 86, 21);
+        } finally {
+            g.dispose();
+        }
+    }
+
+    private static void arm(Graphics2D g, Color fur, int x1, int y1, int x2, int y2) {
+        g.setStroke(new BasicStroke(10f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(SUIT);
+        g.drawLine(x1, y1, x2, y2);
+        g.setColor(fur);
+        g.fillOval(x2 - 6, y2 - 9, 12, 12);
+    }
+
+    private static Graphics2D scaled(Graphics2D g0, int x, int y, int size) {
+        Graphics2D g = (Graphics2D) g0.create();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.translate(x, y);
+        g.scale(size / 100.0, size / 100.0);
+        return g;
+    }
+
     private static void paintFront(Graphics2D g, Avatar.Species species, Color fur) {
         // 몸 (정장) + 나비넥타이
         g.setColor(SUIT);
