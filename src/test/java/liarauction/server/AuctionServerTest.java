@@ -97,13 +97,14 @@ class AuctionServerTest {
             // 방장이 나가면 다음 사람이 방장
             a.send(Message.of(Protocol.REQ_LEAVE_ROOM));
             assertEquals(Message.of(Protocol.ROOM_LEFT), a.readUntil(Protocol.ROOM_LEFT));
-            assertEquals(Message.of(Protocol.ROOM_LIST, room + ",방,1,6,false,false"), a.readUntil(Protocol.ROOM_LIST));
+            // 목록은 여러 번 올 수 있으므로 맞는 목록이 올 때까지 읽는다 (#102)
+            awaitMessage(a, Message.of(Protocol.ROOM_LIST, room + ",방,1,6,false,false"));
             awaitMessage(b, Message.of(Protocol.ROOM_STATE, "영희", "영희", "", "", "BEAR:1"));
 
             // 마지막 사람이 나가면 방이 사라진다
             b.send(Message.of(Protocol.REQ_LEAVE_ROOM));
             assertEquals(Message.of(Protocol.ROOM_LEFT), b.readUntil(Protocol.ROOM_LEFT));
-            assertEquals(Message.of(Protocol.ROOM_LIST, ""), b.readUntil(Protocol.ROOM_LIST));
+            awaitMessage(b, Message.of(Protocol.ROOM_LIST, ""));
             assertNull(server.lobby().room(room));
 
             a.send(Message.of(Protocol.REQ_JOIN_ROOM, room, ""));

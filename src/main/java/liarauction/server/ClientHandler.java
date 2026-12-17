@@ -25,6 +25,8 @@ public final class ClientHandler implements Runnable {
     private volatile String nickname;
     /** 들어가 있는 방, 방 목록 화면이면 null */
     private volatile GameRoom room;
+    /** 마지막으로 보낸 방 목록의 순서 번호 */
+    private long sentRoomList;
 
     ClientHandler(Socket socket, Lobby lobby) throws IOException {
         this.socket = socket;
@@ -60,6 +62,14 @@ public final class ClientHandler implements Runnable {
     /** 메시지 전송. 여러 스레드에서 불러도 줄이 섞이지 않게 동기화한다. */
     public synchronized void send(Message msg) {
         out.println(msg.encode());
+    }
+
+    /** 방 목록 전송. 이미 더 새 목록을 보냈으면 보내지 않는다 (#102) */
+    synchronized void sendRoomList(Lobby.RoomList list) {
+        if (list.version() > sentRoomList) {
+            sentRoomList = list.version();
+            send(list.message());
+        }
     }
 
     public String nickname() {
