@@ -10,7 +10,7 @@ public enum Phase {
     WAITING("대기", 0),
     REVEAL("공개", 10),
     RUMOR("소문", 5),
-    NEGOTIATION("협상", 30),
+    NEGOTIATION("협상", 20),
     /** 최대 시간. 입찰이 끊기면 {@link GameConfig#BID_IDLE_SECONDS} 뒤 낙찰 */
     AUCTION("경매", 20),
     BREAK_TIME("브레이크타임", 60),

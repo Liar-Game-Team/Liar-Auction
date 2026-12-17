@@ -79,7 +79,7 @@ class CommonClassesTest {
         }
         assertEquals(List.of(Phase.REVEAL, Phase.RUMOR, Phase.NEGOTIATION, Phase.AUCTION), order);
         assertEquals(10, Phase.REVEAL.seconds());
-        assertEquals(30, Phase.NEGOTIATION.seconds());
+        assertEquals(20, Phase.NEGOTIATION.seconds());
         assertEquals(20, Phase.AUCTION.seconds());
     }
 
