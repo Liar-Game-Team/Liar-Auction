@@ -46,3 +46,11 @@ tasks.register('runClient', JavaExec) {
     mainClass = 'liarauction.client.ClientMain'
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
 }
+
+tasks.register('runBalanceSimulation', JavaExec) {
+    group = 'verification'
+    description = '인원별 경매 시작가 밸런스 시뮬레이션'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'liarauction.server.AuctionBalanceSimulation'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
