@@ -68,7 +68,7 @@ public final class Lobby {
             switch (msg.command()) {
                 case Protocol.REQ_LOGIN -> from.send(Message.of(Protocol.ERROR, "이미 로그인했습니다"));
                 case Protocol.REQ_CHAT -> lobbyChat(from.nickname(), msg.arg(0));
-                case Protocol.REQ_ROOM_LIST -> from.send(roomListMessage());
+                case Protocol.REQ_ROOM_LIST -> from.sendRoomList(roomList());
                 case Protocol.REQ_CREATE_ROOM -> createRoom(from, msg.arg(0), msg.intArg(1), msg.arg(2));
                 case Protocol.REQ_JOIN_ROOM -> joinRoom(from, msg.intArg(0), msg.arg(1));
                 case Protocol.REQ_QUICK_JOIN -> quickJoin(from);
@@ -132,7 +132,7 @@ public final class Lobby {
             return;
         }
         from.send(Message.of(Protocol.LOGIN_OK, nickname));
-        from.send(roomListMessage());
+        from.sendRoomList(roomList());
         AuctionServer.log("로그인: " + nickname);
     }
 
@@ -218,11 +218,30 @@ public final class Lobby {
         }
     }
 
+    /** 방 목록 한 번 읽은 것. 나중에 읽은 것일수록 version이 크다 */
+    record RoomList(long version, Message message) {
+    }
+
+    private final Object roomListLock = new Object();
+    private long roomListVersion;
+
+    /**
+     * 방 목록을 읽고 순서를 매긴다 (#102). 여러 스레드가 동시에 보내도 받는 쪽에서
+     * {@link ClientHandler#sendRoomList}가 먼저 읽은 목록을 버려서 예전 목록이 화면에 남지 않는다.
+     */
+    private RoomList roomList() {
+        synchronized (roomListLock) {
+            return new RoomList(++roomListVersion, roomListMessage());
+        }
+    }
+
     /** 방 목록 화면에 있는 사람 모두에게 방 목록 */
     private void broadcastRoomList() {
-        Message list = roomListMessage();
-        for (ClientHandler h : usersInLobby()) {
-            h.send(list);
+        // 받을 사람을 먼저 정한다: 그 뒤에 나온 사람은 자기 퇴장이 반영된 목록을 따로 받는다
+        List<ClientHandler> receivers = usersInLobby();
+        RoomList list = roomList();
+        for (ClientHandler h : receivers) {
+            h.sendRoomList(list);
         }
     }
 
