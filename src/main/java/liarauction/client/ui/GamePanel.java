@@ -139,8 +139,8 @@ public final class GamePanel extends JPanel {
 
         // 아래층에 게임 화면, 위층에 떠 있는 채팅창
         JLayeredPane layers = new JLayeredPane();
-        layers.setLayout(new FloatLayout(board, floatingChat, ownedWindow, info, scroll, stealPicker, duelWindow,
-                reveal));
+        layers.setLayout(new FloatLayout(board, floatingChat, ownedWindow, info, auction.details(), scroll,
+                stealPicker, duelWindow, reveal));
         layers.add(board, JLayeredPane.DEFAULT_LAYER);
         layers.add(floatingChat, JLayeredPane.PALETTE_LAYER);
         layers.add(ownedWindow, JLayeredPane.MODAL_LAYER);
@@ -157,6 +157,7 @@ public final class GamePanel extends JPanel {
         private final FloatingChat chat;
         private final OwnedArtworksWindow ownedWindow;
         private final InfoPanel info;
+        private final JPanel details;
         private final CertificateScroll scroll;
         private final StealPicker stealPicker;
         private final DuelWindow duelWindow;
@@ -164,8 +165,9 @@ public final class GamePanel extends JPanel {
         private boolean placed;
 
         FloatLayout(JPanel board, FloatingChat chat, OwnedArtworksWindow ownedWindow, InfoPanel info,
-                CertificateScroll scroll, StealPicker stealPicker, DuelWindow duelWindow,
+                JPanel details, CertificateScroll scroll, StealPicker stealPicker, DuelWindow duelWindow,
                 FullScreenReveal reveal) {
+            this.details = details;
             this.reveal = reveal;
             this.stealPicker = stealPicker;
             this.duelWindow = duelWindow;
@@ -202,11 +204,15 @@ public final class GamePanel extends JPanel {
             int ox = infoX - 10 - ow;
             int oy = h - 58 - oh;
             ownedWindow.setBounds(Math.max(10, ox), Math.max(10, oy), ow, oh);
-            // 두루마리는 경매장 가운데 위쪽 (작품 앞)
+            // 두루마리는 작품 그림 옆 글자 칸 위에 (그림을 가리지 않게, #94)
+            java.awt.Rectangle text = javax.swing.SwingUtilities.convertRectangle(
+                    details.getParent(), details.getBounds(), parent);
             Dimension s = CertificateScroll.SIZE;
             int sw = Math.min(s.width, w - 20);
+            int sh = Math.min(s.height, h - 20);
+            scroll.setBounds(clamp(text.x + (text.width - sw) / 2, w - sw - 10),
+                    clamp(text.y + (text.height - sh) / 2, h - sh - 10), sw, sh);
             int stageCenter = (w - info.getPreferredSize().width - 24) / 2;
-            scroll.setBounds(Math.max(10, stageCenter - sw / 2), 120, sw, Math.min(s.height, h - 140));
             // 뺏기 대상 고르기는 아이템 함 왼쪽, 결투 창은 경매장 가운데
             Dimension p = StealPicker.SIZE;
             stealPicker.setBounds(Math.max(10, ox), Math.max(10, h - 58 - p.height), Math.min(p.width, w - 20),
@@ -215,6 +221,10 @@ public final class GamePanel extends JPanel {
             int dw = Math.min(d.width, w - 20);
             duelWindow.setBounds(Math.max(10, stageCenter - dw / 2), Math.max(10, (h - d.height) / 2 - 40), dw,
                     Math.min(d.height, h - 20));
+        }
+
+        private static int clamp(int value, int max) {
+            return Math.max(10, Math.min(value, max));
         }
 
         @Override
@@ -402,6 +412,8 @@ public final class GamePanel extends JPanel {
                             floatingChat.expand();
                         } else if (phase == Phase.AUCTION) {
                             floatingChat.collapse();
+                            // 입찰할 때는 작품과 현재가가 보여야 한다 (#94)
+                            scroll.close();
                         }
                         lastPhase = phase;
                     }

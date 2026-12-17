@@ -135,6 +135,32 @@ class GamePanelTest {
     }
 
     @Test
+    void certificateNeverCoversTheArtworkAndClosesWhenBiddingStarts() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            GamePanel game = new GamePanel(m -> { });
+            game.startGame("권이건", List.of("권이건", "주성진"), 1000, 8);
+            game.handle(Message.of(Protocol.START_ROUND, 1, "달빛 아래 항구", "서하린", 100));
+            game.handle(Message.of(Protocol.PHASE, "REVEAL", 10));
+            game.handle(Message.of(Protocol.ITEM_RESULT, "CERTIFICATE", "감정 결과: 진품"));
+            game.setSize(1108, 785);
+            layout(game);
+            layout(game);
+
+            CertificateScroll scroll = game.certificateScroll();
+            Component art = search(game, ArtworkCanvas.class);
+            java.awt.Rectangle picture = SwingUtilities.convertRectangle(art.getParent(), art.getBounds(), game);
+            java.awt.Rectangle paper = SwingUtilities.convertRectangle(scroll.getParent(), scroll.getBounds(), game);
+            assertTrue(picture.width > 100, "그림이 배치됨");
+            assertFalse(paper.intersects(picture), "감정서가 그림을 가리지 않음: " + paper + " / " + picture);
+
+            game.handle(Message.of(Protocol.PHASE, "NEGOTIATION", 30));
+            assertTrue(scroll.isVisible(), "협상 때는 계속 볼 수 있음");
+            game.handle(Message.of(Protocol.PHASE, "AUCTION", 20));
+            assertFalse(scroll.isVisible(), "경매가 시작되면 닫힘 (#94)");
+        });
+    }
+
+    @Test
     void stealPicksAnOpponentsArtworkAndDuelMovesIt() throws Exception {
         List<Message> sent = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
@@ -202,6 +228,16 @@ class GamePanelTest {
             game.stop();
             assertFalse(reveal.isActive());
         });
+    }
+
+    /** 창을 띄우지 않고 안쪽까지 배치한다 */
+    private static void layout(Container parent) {
+        parent.doLayout();
+        for (Component component : parent.getComponents()) {
+            if (component instanceof Container nested) {
+                layout(nested);
+            }
+        }
     }
 
     private static <T extends Component> T find(Container parent, Class<T> type) {
