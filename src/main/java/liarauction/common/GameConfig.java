@@ -18,6 +18,8 @@ public final class GameConfig {
     public static final int BASE_ROUNDS = 8;
     /** 시작 현금 (단위: 만원) */
     public static final int START_CASH = 1000;
+    /** 경매 시작가 (단위: 만원) */
+    public static final int STARTING_PRICE = 100;
     /** 돈 단위. 숫자는 그대로 두고 화면에만 붙인다 (1000 → 1000만원) */
     public static final String MONEY_UNIT = "만원";
     /** 입찰 버튼 금액 */
