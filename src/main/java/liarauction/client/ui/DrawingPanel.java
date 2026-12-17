@@ -2,6 +2,8 @@ package liarauction.client.ui;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
@@ -39,7 +41,7 @@ final class DrawingPanel extends JPanel {
         Theme.card(this, "브레이크타임");
         JPanel drawPage = Theme.clear(new JPanel(new BorderLayout(6, 6)));
         drawPage.add(drawing, BorderLayout.CENTER);
-        JPanel controls = Theme.clear(new JPanel(new FlowLayout()));
+        JPanel controls = Theme.clear(new JPanel(new WrapLayout()));
         for (int i = 0; i < PixelCanvas.PALETTE.size(); i++) {
             int color = i;
             BufferedImage swatch = new BufferedImage(16, 16, BufferedImage.TYPE_INT_RGB);
@@ -65,6 +67,33 @@ final class DrawingPanel extends JPanel {
         add(contents, BorderLayout.CENTER);
         notice.setForeground(Theme.TEXT);
         add(notice, BorderLayout.SOUTH);
+    }
+
+    /** 창이 좁아 버튼이 다음 줄로 넘어가면 그만큼 높이를 잡는다 ("그림 제출"이 잘리지 않게, #95) */
+    private static final class WrapLayout extends FlowLayout {
+        @Override
+        public Dimension preferredLayoutSize(Container target) {
+            Dimension oneRow = super.preferredLayoutSize(target);
+            int width = target.getParent() == null ? 0 : target.getParent().getWidth();
+            if (width <= 0 || oneRow.width <= width) {
+                return oneRow;
+            }
+            int max = width - 2 * getHgap();
+            int x = 0;
+            int rowHeight = 0;
+            int height = getVgap();
+            for (Component c : target.getComponents()) {
+                Dimension d = c.getPreferredSize();
+                if (x > 0 && x + d.width > max) {
+                    height += rowHeight + getVgap();
+                    x = 0;
+                    rowHeight = 0;
+                }
+                x += d.width + getHgap();
+                rowHeight = Math.max(rowHeight, d.height);
+            }
+            return new Dimension(width, height + rowHeight + getVgap());
+        }
     }
 
     void beginDrawing() {
