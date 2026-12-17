@@ -230,6 +230,31 @@ class GamePanelTest {
         });
     }
 
+    @Test
+    void narrowWindowKeepsTheArtworkLargeAndMyCashVisible() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            GamePanel game = new GamePanel(m -> { });
+            game.startGame("권이건", List.of("권이건", "주성진", "민수", "영희"), 1000, 8);
+            game.handle(Message.of(Protocol.START_ROUND, 1, "달빛 아래 항구", "서하린", 100));
+            game.handle(Message.of(Protocol.PHASE, "AUCTION", 20));
+            // 화면 절반에 붙인 창 → 넓은 창 → 다시 좁은 창
+            for (int[] size : new int[][] {{719, 822}, {1108, 785}, {719, 822}}) {
+                game.setSize(size[0], size[1]);
+                layout(game);
+                layout(game);
+                Component art = find(game, ArtworkCanvas.class);
+                assertTrue(art.getWidth() >= 200, size[0] + " 폭에서 그림 너비 " + art.getWidth());
+                StatusPanel status = find(game, StatusPanel.class);
+                for (Component label : status.getComponents()) {
+                    if (((javax.swing.JLabel) label).getText().startsWith("내 현금")) {
+                        assertTrue(label.getWidth() >= label.getPreferredSize().width, "내 현금이 잘리지 않음");
+                        assertTrue(label.getY() + label.getPreferredSize().height <= status.getHeight(), "한 줄 안에");
+                    }
+                }
+            }
+        });
+    }
+
     /** 창을 띄우지 않고 안쪽까지 배치한다 */
     private static void layout(Container parent) {
         parent.doLayout();

@@ -1,6 +1,10 @@
 package liarauction.client.ui;
 
-import java.awt.FlowLayout;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.Insets;
+import java.awt.LayoutManager;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,6 +22,8 @@ public final class StatusPanel extends JPanel {
     private final JLabel phaseLabel = new JLabel();
     private final JLabel timeLabel = new JLabel();
     private final JLabel cashLabel = new JLabel();
+    /** 함께하는 사람: 자리가 모자라면 이것부터 줄인다 (#95) */
+    private final JLabel othersLabel = new JLabel();
 
     /** 입장 순서대로 닉네임 → 현금 */
     private final Map<String, Integer> cash = new LinkedHashMap<>();
@@ -27,7 +33,7 @@ public final class StatusPanel extends JPanel {
     private final Timer countdown = new Timer(1000, e -> tick());
 
     public StatusPanel() {
-        super(new FlowLayout(FlowLayout.LEFT, 22, 6));
+        super(new RowLayout());
         Theme.card(this, null);
         roundLabel.setFont(Theme.TITLE.deriveFont(20f));
         roundLabel.setForeground(Theme.GOLD);
@@ -40,6 +46,8 @@ public final class StatusPanel extends JPanel {
         add(phaseLabel);
         add(timeLabel);
         add(cashLabel);
+        othersLabel.setForeground(Theme.TEXT_DIM);
+        add(othersLabel);
     }
 
     public void startGame(String myName, List<String> players, int startCash, int totalRounds) {
@@ -97,10 +105,58 @@ public final class StatusPanel extends JPanel {
                 others.append(others.length() == 0 ? "" : ", ").append(name);
             }
         }
-        if (others.length() > 0) {
-            sb.append("   ·   함께하는 사람: ").append(others);
-        }
         cashLabel.setText(sb.toString());
+        othersLabel.setText(others.length() == 0 ? "" : "·   함께하는 사람: " + others);
+    }
+
+    /**
+     * 한 줄로 놓는다. 창이 좁으면 간격을 줄이고, 그래도 모자라면 마지막 칸(함께하는 사람)만
+     * 말줄임표로 줄인다. 다음 줄로 밀려 내 현금이 잘리지 않게 (#95).
+     */
+    private static final class RowLayout implements LayoutManager {
+        private static final int GAP = 22;
+        private static final int NARROW_GAP = 12;
+        private static final int PAD = 6;
+
+        @Override
+        public void layoutContainer(Container parent) {
+            Insets in = parent.getInsets();
+            int right = parent.getWidth() - in.right;
+            int gap = preferredLayoutSize(parent).width <= parent.getWidth() ? GAP : NARROW_GAP;
+            int x = in.left + gap;
+            int height = parent.getHeight() - in.top - in.bottom;
+            for (Component c : parent.getComponents()) {
+                int w = Math.max(0, Math.min(c.getPreferredSize().width, right - x));
+                c.setBounds(x, in.top, w, height);
+                x += w + gap;
+            }
+        }
+
+        @Override
+        public Dimension preferredLayoutSize(Container parent) {
+            Insets in = parent.getInsets();
+            int w = GAP;
+            int h = 0;
+            for (Component c : parent.getComponents()) {
+                Dimension d = c.getPreferredSize();
+                w += d.width + GAP;
+                h = Math.max(h, d.height);
+            }
+            return new Dimension(w + in.left + in.right, h + 2 * PAD + in.top + in.bottom);
+        }
+
+        @Override
+        public Dimension minimumLayoutSize(Container parent) {
+            return new Dimension(0, preferredLayoutSize(parent).height);
+        }
+
+        @Override
+        public void addLayoutComponent(String name, Component comp) {
+        }
+
+        @Override
+        public void removeLayoutComponent(Component comp) {
+        }
     }
 
     private void tick() {
