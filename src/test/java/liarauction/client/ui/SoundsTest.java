@@ -1,6 +1,8 @@
 package liarauction.client.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -53,12 +55,25 @@ class SoundsTest {
 
     @Test
     void lobbyMusicIsAPlayableWavAndVolumeScales() throws Exception {
-        try (var raw = SoundsTest.class.getResourceAsStream(BackgroundMusic.RESOURCE)) {
-            var in = javax.sound.sampled.AudioSystem.getAudioInputStream(new java.io.BufferedInputStream(raw));
-            assertEquals(16, in.getFormat().getSampleSizeInBits());
-            assertFalse(in.getFormat().isBigEndian());
-            assertTrue(in.getFrameLength() / in.getFormat().getFrameRate() > 60, "1분 넘게 반복");
+        for (String track : BackgroundMusic.TRACKS) {
+            try (var raw = SoundsTest.class.getResourceAsStream(track)) {
+                assertNotNull(raw, track);
+                var in = javax.sound.sampled.AudioSystem.getAudioInputStream(new java.io.BufferedInputStream(raw));
+                assertEquals(16, in.getFormat().getSampleSizeInBits(), track);
+                assertFalse(in.getFormat().isBigEndian(), track);
+                assertTrue(in.getFrameLength() / in.getFormat().getFrameRate() > 60, track + ": 1분 넘게");
+            }
         }
+        java.util.Random random = new java.util.Random(1);
+        int last = -1;
+        java.util.Set<Integer> played = new java.util.HashSet<>();
+        for (int i = 0; i < 100; i++) {
+            int next = BackgroundMusic.nextTrack(random, last);
+            assertNotEquals(last, next, "같은 곡이 연달아 나오지 않는다");
+            played.add(next);
+            last = next;
+        }
+        assertEquals(BackgroundMusic.TRACKS.size(), played.size(), "모든 곡이 나온다");
         byte[] src = {(byte) 0xE8, 0x03, 0x18, (byte) 0xFC};
         byte[] out = new byte[4];
         BackgroundMusic.scale(src, 0, out, 4, 0.5f);
