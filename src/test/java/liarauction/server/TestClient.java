@@ -34,9 +34,13 @@ public final class TestClient implements AutoCloseable {
     }
 
     public Message read() throws IOException {
-        String line = in.readLine();
-        assertNotNull(line, "연결이 끊김");
-        return Message.parse(line);
+        Message message;
+        do {
+            String line = in.readLine();
+            assertNotNull(line, "연결이 끊김");
+            message = Message.parse(line);
+        } while (Protocol.PING.equals(message.command()));
+        return message;
     }
 
     /** 해당 메시지가 올 때까지 읽고, 그 메시지를 돌려준다 (중간 메시지는 버림). */

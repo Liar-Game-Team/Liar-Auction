@@ -92,6 +92,9 @@ public final class AuctionBidManager implements AutoCloseable {
                     PlayerState bidder = game.findPlayer(nickname);
                     if (bidder == null) {
                         rejection = "UNKNOWN_PLAYER";
+                    } else if (bidder == highestBidder) {
+                        // 자기 가격을 스스로 올리지 않게 (#114)
+                        rejection = "ALREADY_HIGHEST";
                     } else if (!GameConfig.isValidBidIncrement(increment)) {
                         rejection = "INVALID_INCREMENT";
                     } else if (currentPrice > Integer.MAX_VALUE - increment) {
