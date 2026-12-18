@@ -31,7 +31,12 @@ public final class MainFrame extends JFrame {
     private final LoginPanel loginPanel = new LoginPanel(this::connect);
     private final RoomListPanel roomListPanel = new RoomListPanel(this::send);
     private final RoomPanel roomPanel = new RoomPanel(this::send);
-    private final GamePanel gamePanel = new GamePanel(this::send, new Sounds());
+    /** 효과음과 배경음악, 소리 끄기는 모든 화면이 같이 쓴다 */
+    private final Sounds sounds = new Sounds();
+    private final BackgroundMusic music = new BackgroundMusic(sounds);
+    /** 방 목록·대기실의 소리 끄기 버튼 (게임 화면은 상태줄에 있음) */
+    private final SoundButton lobbySound = new SoundButton(sounds);
+    private final GamePanel gamePanel = new GamePanel(this::send, sounds);
 
     private ServerConnection connection;
     private String myName;
@@ -42,7 +47,8 @@ public final class MainFrame extends JFrame {
         super("라이어 경매");
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         setSize(1120, 820);
-        setMinimumSize(new java.awt.Dimension(980, 760));
+        // 화면 절반에 붙여도 되게 (#95, #114). 좁은 창은 작품 글자를 그림 아래로 내린다
+        setMinimumSize(new java.awt.Dimension(720, 680));
         setLocationByPlatform(true);
 
         root.add(loginPanel, LOGIN);
@@ -50,7 +56,37 @@ public final class MainFrame extends JFrame {
         root.add(roomPanel, ROOM);
         root.add(gamePanel, GAME);
         HallBackground hall = new HallBackground(new java.awt.BorderLayout());
-        hall.add(root, java.awt.BorderLayout.CENTER);
+        javax.swing.JLayeredPane layers = new javax.swing.JLayeredPane();
+        layers.setLayout(new java.awt.LayoutManager() {
+            @Override
+            public void layoutContainer(java.awt.Container parent) {
+                root.setBounds(0, 0, parent.getWidth(), parent.getHeight());
+                java.awt.Dimension d = lobbySound.getPreferredSize();
+                lobbySound.setBounds(parent.getWidth() - d.width - 10, 8, d.width, d.height);
+            }
+
+            @Override
+            public java.awt.Dimension preferredLayoutSize(java.awt.Container parent) {
+                return root.getPreferredSize();
+            }
+
+            @Override
+            public java.awt.Dimension minimumLayoutSize(java.awt.Container parent) {
+                return root.getMinimumSize();
+            }
+
+            @Override
+            public void addLayoutComponent(String name, java.awt.Component comp) {
+            }
+
+            @Override
+            public void removeLayoutComponent(java.awt.Component comp) {
+            }
+        });
+        layers.add(root, javax.swing.JLayeredPane.DEFAULT_LAYER);
+        layers.add(lobbySound, javax.swing.JLayeredPane.PALETTE_LAYER);
+        hall.add(layers, java.awt.BorderLayout.CENTER);
+        music.start();
         setContentPane(hall);
 
         addWindowListener(new WindowAdapter() {
@@ -137,6 +173,8 @@ public final class MainFrame extends JFrame {
     private void show(String name) {
         screen = name;
         cards.show(root, name);
+        lobbySound.setVisible(!GAME.equals(name));
+        music.setInGame(GAME.equals(name));
     }
 
     private void onDisconnect() {
