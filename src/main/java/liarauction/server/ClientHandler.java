@@ -36,9 +36,21 @@ public final class ClientHandler implements Runnable {
                 new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8)), true);
     }
 
+    /** 모든 접속에 PING을 보내는 타이머 하나 */
+    private static final java.util.concurrent.ScheduledExecutorService PINGER =
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "ping");
+                t.setDaemon(true);
+                return t;
+            });
+
     @Override
     public void run() {
+        java.util.concurrent.ScheduledFuture<?> ping = PINGER.scheduleAtFixedRate(() -> send(Message.of(Protocol.PING)),
+                Protocol.PING_SECONDS, Protocol.PING_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
         try {
+            // 랜선이 빠지면 readLine이 끝나지 않으므로, 한동안 아무것도 안 오면 끊긴 것으로 본다 (#114)
+            socket.setSoTimeout(Protocol.TIMEOUT_SECONDS * 1000);
             String line;
             while ((line = in.readLine()) != null) {
                 Message msg;
@@ -48,11 +60,15 @@ public final class ClientHandler implements Runnable {
                     send(Message.of(Protocol.ERROR, e.getMessage()));
                     continue;
                 }
+                if (Protocol.PING.equals(msg.command())) {
+                    continue;
+                }
                 lobby.handle(this, msg);
             }
         } catch (IOException e) {
             // 접속 끊김
         } finally {
+            ping.cancel(false);
             AuctionServer.log("접속 종료: " + (nickname != null ? nickname : socket.getRemoteSocketAddress()));
             lobby.disconnect(this);
             close();

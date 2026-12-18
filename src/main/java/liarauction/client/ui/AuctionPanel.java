@@ -42,6 +42,8 @@ public final class AuctionPanel extends JPanel {
     private int currentPrice;
     private int currentCash;
     private boolean auctionPhase;
+    private String myName = "";
+    private String topBidder = "";
     /** 마감 5초 전부터 작품 위에 크게 (#99) */
     private static final int LAST_SECONDS = GameConfig.BID_IDLE_SECONDS;
     private static final Color ALERT = new Color(0xFF, 0x5A, 0x4A);
@@ -114,6 +116,7 @@ public final class AuctionPanel extends JPanel {
         artistLabel.setText(artist);
         priceLabel.setText("현재가: " + GameConfig.money(startPrice));
         currentPrice = startPrice;
+        topBidder = "";
         stopCountdown();
         bidderLabel.setText("최고 입찰자: -");
         timeLabel.setText("남은 시간: -");
@@ -125,6 +128,7 @@ public final class AuctionPanel extends JPanel {
     /** {@code UPDATE_BID} */
     public void updateBid(String bidder, int price) {
         currentPrice = price;
+        topBidder = bidder;
         priceLabel.setText("현재가: " + GameConfig.money(price));
         bidderLabel.setText("최고 입찰자: " + (Protocol.NONE.equals(bidder) ? "-" : bidder));
         if (!rejectionTimer.isRunning()) {
@@ -226,6 +230,12 @@ public final class AuctionPanel extends JPanel {
         }
     }
 
+    /** 내가 최고 입찰자면 입찰 버튼을 끈다 */
+    void setMyName(String myName) {
+        this.myName = myName;
+        refreshBidButtons();
+    }
+
     public void setCash(int cash) {
         currentCash = cash;
         refreshBidButtons();
@@ -272,6 +282,7 @@ public final class AuctionPanel extends JPanel {
             case "INVALID_PHASE" -> "지금은 입찰할 수 없습니다.";
             case "AUCTION_CLOSED" -> "입찰이 마감되었습니다.";
             case "PRICE_OVERFLOW" -> "입찰 금액이 너무 큽니다.";
+            case "ALREADY_HIGHEST" -> "이미 최고 입찰자입니다.";
             case "UNKNOWN_PLAYER" -> "참가자 정보를 확인할 수 없어 입찰할 수 없습니다.";
             default -> "입찰할 수 없습니다.";
         };
@@ -472,6 +483,7 @@ public final class AuctionPanel extends JPanel {
         artistLabel.setText("-");
         priceLabel.setText("현재가: -");
         currentPrice = 0;
+        topBidder = "";
         stopCountdown();
         bidderLabel.setText("최고 입찰자: -");
         timeLabel.setText("남은 시간: -");
@@ -482,7 +494,7 @@ public final class AuctionPanel extends JPanel {
 
     private void refreshBidButtons() {
         bidButtons.forEach((increment, button) ->
-                button.setEnabled(auctionPhase && currentPrice <= currentCash
+                button.setEnabled(auctionPhase && !myName.equals(topBidder) && currentPrice <= currentCash
                         && increment <= currentCash - currentPrice));
     }
 }

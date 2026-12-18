@@ -225,6 +225,13 @@ public final class AuctionController {
         }
         drawingVote.vote(player.nickname(), artist);
         room.sendTo(player.nickname(), Message.of(Protocol.DRAWING_RESULT, artist + " 님의 그림에 투표했습니다."));
+        // 모두 투표하면 30초를 기다리지 않는다 (#114)
+        if (drawingVote.voteCount() >= room.state().players().size()) {
+            RoundPhaseTimer timer = roundTimer;
+            if (timer != null) {
+                timer.requestBreakVoteFinish();
+            }
+        }
     }
 
     /** 퇴장한 플레이어의 입찰·그림·투표를 제거한다. */

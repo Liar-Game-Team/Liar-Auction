@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.function.Consumer;
 import javax.swing.SwingUtilities;
 import liarauction.common.Message;
+import liarauction.common.Protocol;
 
 /**
  * 서버 연결. 받는 스레드를 따로 두고, 받은 메시지는 Swing 스레드(EDT)에서 리스너로 넘긴다.
@@ -43,10 +44,24 @@ public final class ServerConnection {
                                            Consumer<Message> onMessage, Runnable onDisconnect) throws IOException {
         Socket socket = new Socket();
         socket.connect(new InetSocketAddress(host, port), CONNECT_TIMEOUT_MS);
+        // 서버가 갑자기 사라져도 알 수 있게 (서버는 5초마다 PING을 보낸다)
+        socket.setSoTimeout(Protocol.TIMEOUT_SECONDS * 1000);
         ServerConnection conn = new ServerConnection(socket);
         Thread reader = new Thread(() -> conn.readLoop(onMessage, onDisconnect), "server-reader");
         reader.setDaemon(true);
         reader.start();
+        Thread pinger = new Thread(() -> {
+            while (!conn.closed) {
+                conn.send(Message.of(Protocol.PING));
+                try {
+                    Thread.sleep(Protocol.PING_SECONDS * 1000L);
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+        }, "ping");
+        pinger.setDaemon(true);
+        pinger.start();
         return conn;
     }
 
@@ -74,6 +89,9 @@ public final class ServerConnection {
                     msg = Message.parse(line);
                 } catch (IllegalArgumentException e) {
                     System.err.println("[클라이언트] 잘못된 메시지 무시: " + line + " (" + e.getMessage() + ")");
+                    continue;
+                }
+                if (Protocol.PING.equals(msg.command())) {
                     continue;
                 }
                 SwingUtilities.invokeLater(() -> onMessage.accept(msg));

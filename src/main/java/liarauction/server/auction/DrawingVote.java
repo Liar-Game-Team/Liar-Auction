@@ -88,6 +88,11 @@ final class DrawingVote {
         return new Result(false, new Selection(winner, drawings.get(winner)));
     }
 
+    /** 이번 투표에서 투표한 사람 수 */
+    int voteCount() {
+        return votes.size();
+    }
+
     void removePlayer(String nickname) {
         drawings.remove(nickname);
         votes.remove(nickname);

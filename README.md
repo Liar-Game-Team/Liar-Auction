@@ -76,6 +76,7 @@
 | Command | Arguments | Description |
 | :--- | :--- | :--- |
 | `REQ_LOGIN` | `nickname` | 닉네임 등록, 방 목록 화면으로 |
+| `PING` | - | 연결 확인 (5초마다, 서버는 무시). 서버가 20초 동안 아무것도 받지 못하면 접속을 끊음 |
 | `REQ_CHAT` | `message` | 채팅 (방 목록 화면이면 방 목록 채팅, 방 안이면 그 방 채팅) |
 | `REQ_BID` | `increment` | 입찰 요청, 현재가에 더할 금액 (`10` / `50` / `100`) |
 | `REQ_USE_ITEM` | `item` | 공개 단계 아이템 사용 (`CERTIFICATE` / `JAMMER`) |
@@ -125,6 +126,7 @@
 | `RESULT_ARTWORK` | `round\|title\|artist\|grade\|value\|owner` | 작품 진위 공개 한 줄 (유찰이면 `owner`=`유찰`) |
 | `GAME_OVER` | `winner\|details` | 결과 줄을 모두 보낸 뒤 최종 결과 (1등이 여러 명이면 `winner`=`DRAW`). 클라이언트는 결과를 보여 주고 경매장에 남아 채팅 가능, `REQ_RETURN_ROOM`(대기실로) 또는 `REQ_LEAVE_ROOM`(방 나가기)으로 나감 |
 | `ERROR` | `reason` | 잘못된 요청 (형식 오류, 지금 단계에서 할 수 없는 요청 등) |
+| `PING` | - | 연결 확인 (5초마다, 클라이언트는 무시). 클라이언트가 20초 동안 아무것도 받지 못하면 연결 끊김으로 처리 |
 
 ---
 

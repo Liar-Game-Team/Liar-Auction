@@ -144,6 +144,14 @@ public final class Protocol {
     /** {@code ROUND_DRAWING|roundNum|pixels} 선정된 그림의 공개 이미지 */
     public static final String ROUND_DRAWING = "ROUND_DRAWING";
 
+    /**
+     * {@code PING} 연결 확인 (양방향, {@link #PING_SECONDS}초마다). 받는 쪽은 무시한다.
+     * {@link #TIMEOUT_SECONDS}초 동안 아무것도 받지 못하면 연결이 끊긴 것으로 본다 (랜선이 빠진 경우 등, #114)
+     */
+    public static final String PING = "PING";
+    public static final int PING_SECONDS = 5;
+    public static final int TIMEOUT_SECONDS = 20;
+
     // ===== 인자 값 =====
 
     /** 유찰 (낙찰자 없음) */
@@ -197,7 +205,8 @@ public final class Protocol {
             Map.entry(DRAWING_CANDIDATE, 2),
             Map.entry(DRAWING_RESULT, 1),
             Map.entry(ROUND_DRAWING, 2),
-            Map.entry(ERROR, 1));
+            Map.entry(ERROR, 1),
+            Map.entry(PING, 0));
 
     /** 정의된 메시지인지. */
     public static boolean isKnown(String command) {

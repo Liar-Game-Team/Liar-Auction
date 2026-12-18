@@ -32,6 +32,9 @@ class AuctionBidManagerTest {
             assertEquals(150, listener.currentPrice);
             assertFalse(manager.placeBid("bob", 25));
             assertEquals("INVALID_INCREMENT", listener.lastRejection);
+            assertFalse(manager.placeBid("alice", 10), "최고 입찰자는 자기 가격을 올릴 수 없다");
+            assertEquals("ALREADY_HIGHEST", listener.lastRejection);
+            assertEquals(150, listener.currentPrice);
 
             assertTrue(listener.auctionEnded.await(2, TimeUnit.SECONDS));
             assertEquals("alice", listener.winner);

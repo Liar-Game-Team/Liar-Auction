@@ -415,6 +415,7 @@ public final class GamePanel extends JPanel {
         info.setTotalRounds(totalRounds);
         status.startGame(myName, players, startCash, totalRounds);
         auction.setCash(startCash);
+        auction.setMyName(myName);
         host.clear();
         host.say(script.welcome(players.size(), totalRounds));
         chat.addSystem(players.size() + "명 게임 시작 (" + String.join(", ", players) + "), 총 "

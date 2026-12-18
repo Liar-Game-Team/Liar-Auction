@@ -111,6 +111,34 @@ public final class RoundPhaseTimer implements AutoCloseable {
         }
     }
 
+    /** 모두 투표했을 때 투표를 바로 끝낸다. 방 lock을 잡은 채 불러도 되게 타이머 스레드에서 처리 */
+    public void requestBreakVoteFinish() {
+        if (closed) {
+            return;
+        }
+        try {
+            scheduler.execute(() -> {
+                synchronized (RoundPhaseTimer.this) {
+                    if (!closed && started && !resultPending && game.phase() == Phase.BREAK_VOTE) {
+                        finishBreakVote();
+                    }
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            if (!closed) {
+                throw e;
+            }
+        }
+    }
+
+    private void finishBreakVote() {
+        if (listener.onBreakVotingFinished()) {
+            enterPhase(Phase.BREAK_VOTE);
+        } else {
+            startNextRound();
+        }
+    }
+
     private void startNextRound() {
         Artwork artwork = game.startNextRound();
         listener.onRoundStarted(game.round(), artwork.title(), artwork.artist());
@@ -169,13 +197,7 @@ public final class RoundPhaseTimer implements AutoCloseable {
                     enterPhase(Phase.BREAK_VOTE);
                 }
             }
-            case BREAK_VOTE -> {
-                if (listener.onBreakVotingFinished()) {
-                    enterPhase(Phase.BREAK_VOTE);
-                } else {
-                    startNextRound();
-                }
-            }
+            case BREAK_VOTE -> finishBreakVote();
             default -> throw new IllegalStateException("예상하지 못한 단계: " + game.phase());
         }
     }
