@@ -53,15 +53,7 @@ public final class StatusPanel extends JPanel {
 
     /** 소리 켜기·끄기 (#98): 줄 맨 오른쪽 */
     void addSoundButton(Sounds sounds) {
-        JButton button = new JButton(ItemIcons.SOUND_ON);
-        button.setPreferredSize(new Dimension(40, 28));
-        button.setToolTipText("소리 끄기");
-        button.addActionListener(e -> {
-            sounds.setMuted(!sounds.isMuted());
-            button.setIcon(sounds.isMuted() ? ItemIcons.SOUND_OFF : ItemIcons.SOUND_ON);
-            button.setToolTipText(sounds.isMuted() ? "소리 켜기" : "소리 끄기");
-        });
-        add(button);
+        add(new SoundButton(sounds));
     }
 
     public void startGame(String myName, List<String> players, int startCash, int totalRounds) {

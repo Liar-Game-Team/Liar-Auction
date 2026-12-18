@@ -74,6 +74,8 @@ public final class GamePanel extends JPanel {
     /** 효과음 (#98) */
     private final Sounds sounds;
     private String myName = "";
+    /** 커튼이 열리면 경매사가 할 말 */
+    private String pendingLine;
     private int currentRound;
     /** 게임이 끝난 뒤 보이는 막대: 결과 다시 보기, 대기실로, 방 나가기 (#78) */
     private final EndBar endBar;
@@ -91,6 +93,10 @@ public final class GamePanel extends JPanel {
         super(new BorderLayout());
         this.sounds = sounds;
         status.addSoundButton(sounds);
+        reveal.setOnOpened(() -> {
+            host.say(pendingLine);
+            pendingLine = null;
+        });
         // 배경을 직접 그린다: 경매사가 카펫 위에 서도록 벽과 카펫의 경계를 경매사 연단 높이에 맞춤 (#76)
         setOpaque(true);
         setBackground(Theme.WALL);
@@ -418,6 +424,7 @@ public final class GamePanel extends JPanel {
 
     public void stop() {
         status.stop();
+        pendingLine = null;
         auction.clear();
         players.calm();
         stamp.clear();
@@ -426,7 +433,13 @@ public final class GamePanel extends JPanel {
 
     /** {@code GAME_START} 이후 받는 메시지 처리 */
     public void handle(Message msg) {
-        host.say(script.lineFor(msg));
+        String line = script.lineFor(msg);
+        if (Protocol.START_ROUND.equals(msg.command())) {
+            // 경매사는 커튼이 다 열린 뒤 작품을 소개한다 (#114)
+            pendingLine = line;
+        } else if (!reveal.isActive()) {
+            host.say(line);
+        }
         try {
             switch (msg.command()) {
                 case Protocol.BROADCAST_CHAT -> chat.addChat(msg.arg(0), msg.arg(1));

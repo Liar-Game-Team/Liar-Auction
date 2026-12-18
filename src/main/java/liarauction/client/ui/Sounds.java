@@ -69,6 +69,15 @@ class Sounds {
 
     void setMuted(boolean muted) {
         this.muted = muted;
+        muteListeners.forEach(l -> l.accept(muted));
+    }
+
+    private final java.util.List<java.util.function.Consumer<Boolean>> muteListeners =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** 소리 켜짐·꺼짐이 바뀌면 (버튼 모양 맞추기) */
+    void addMuteListener(java.util.function.Consumer<Boolean> listener) {
+        muteListeners.add(listener);
     }
 
     /** 바로 돌아온다 (화면이 멈추지 않게) */
@@ -155,7 +164,8 @@ class Sounds {
 
     /** 천이 스치는 소리: 낮은 소리만 남긴 잡음이 커졌다 작아짐 */
     private static double[] curtain() {
-        double length = 1.2;
+        // 커튼이 열리는 시간과 같게 (FullScreenReveal)
+        double length = 2.0;
         double[] out = silence(length);
         Random noise = new Random(2);
         double low = 0;

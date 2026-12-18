@@ -16,7 +16,7 @@ class SoundsTest {
             byte[] pcm = Sounds.synthesize(effect);
             assertEquals(0, pcm.length % 2, effect + ": 16비트");
             double seconds = pcm.length / 2 / Sounds.RATE;
-            assertTrue(seconds < 1.5, effect + " 길이 " + seconds);
+            assertTrue(seconds <= 2.0, effect + " 길이 " + seconds);
             int peak = 0;
             for (int i = 0; i < pcm.length; i += 2) {
                 peak = Math.max(peak, Math.abs(sample(pcm, i)));
@@ -49,6 +49,21 @@ class SoundsTest {
         sounds.play(Sounds.Effect.GAVEL);
         Thread.sleep(50);
         assertEquals(1, tries.get(), "한 번 실패하면 다시 열지 않는다");
+    }
+
+    @Test
+    void lobbyMusicIsAPlayableWavAndVolumeScales() throws Exception {
+        try (var raw = SoundsTest.class.getResourceAsStream(BackgroundMusic.RESOURCE)) {
+            var in = javax.sound.sampled.AudioSystem.getAudioInputStream(new java.io.BufferedInputStream(raw));
+            assertEquals(16, in.getFormat().getSampleSizeInBits());
+            assertFalse(in.getFormat().isBigEndian());
+            assertTrue(in.getFrameLength() / in.getFormat().getFrameRate() > 60, "1분 넘게 반복");
+        }
+        byte[] src = {(byte) 0xE8, 0x03, 0x18, (byte) 0xFC};
+        byte[] out = new byte[4];
+        BackgroundMusic.scale(src, 0, out, 4, 0.5f);
+        assertEquals(500, sample(out, 0));
+        assertEquals(-500, sample(out, 2));
     }
 
     private static int sample(byte[] pcm, int i) {
