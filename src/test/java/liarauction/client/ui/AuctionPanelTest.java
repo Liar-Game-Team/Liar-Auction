@@ -111,6 +111,45 @@ class AuctionPanelTest {
     }
 
     @Test
+    void trimsBlackPhotoEdgesButKeepsDarkPaintings() {
+        BufferedImage photo = new BufferedImage(120, 90, BufferedImage.TYPE_INT_RGB);
+        var g = photo.createGraphics();
+        g.setColor(new java.awt.Color(0xC8, 0xA0, 0x60));
+        g.fillRect(6, 3, 120 - 6 - 4, 90 - 3 - 5);
+        g.dispose();
+        BufferedImage trimmed = ArtworkCanvas.trimDarkEdges(photo);
+        assertEquals(120 - 7 - 5, trimmed.getWidth());
+        assertEquals(90 - 4 - 6, trimmed.getHeight());
+
+        BufferedImage night = new BufferedImage(120, 90, BufferedImage.TYPE_INT_RGB);
+        assertEquals(120 - 2 * (120 / 12 + 1), ArtworkCanvas.trimDarkEdges(night).getWidth(), "아주 어두운 그림도 양쪽 1/12까지만 자른다");
+    }
+
+    @Test
+    void frameFollowsThePaintingShape() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            AuctionPanel panel = new AuctionPanel(m -> { });
+            panel.setSize(900, 400);
+            for (ArtworkCatalog.Entry e : ArtworkCatalog.ENTRIES) {
+                panel.showArtwork(e.title(), e.artist(), 100);
+                layoutAll(panel);
+                ArtworkCanvas canvas = panel.artworkCanvas();
+                double shown = canvas.getWidth() / (double) canvas.getHeight();
+                assertEquals(canvas.aspect(), shown, 0.03, e.title());
+            }
+        });
+    }
+
+    private static void layoutAll(Container c) {
+        c.doLayout();
+        for (Component child : c.getComponents()) {
+            if (child instanceof Container k) {
+                layoutAll(k);
+            }
+        }
+    }
+
+    @Test
     void anotherBidDoesNotEraseTheRejectionAtOnce() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             AuctionPanel panel = new AuctionPanel(m -> { });
