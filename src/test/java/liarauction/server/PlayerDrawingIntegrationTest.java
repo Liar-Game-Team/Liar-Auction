@@ -125,7 +125,8 @@ class PlayerDrawingIntegrationTest {
             List<String> candidates = List.of(
                     bob.readUntil(Protocol.DRAWING_CANDIDATE).arg(0),
                     bob.readUntil(Protocol.DRAWING_CANDIDATE).arg(0));
-            assertEquals(List.of("bob", "charlie"), candidates);
+            // bob과 charlie가 동시에 제출하므로 후보 순서는 정해져 있지 않다
+            assertEquals(java.util.Set.of("bob", "charlie"), java.util.Set.copyOf(candidates));
         } finally {
             server.stop();
         }
