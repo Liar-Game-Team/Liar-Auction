@@ -50,14 +50,14 @@ class GamePanelTest {
         SwingUtilities.invokeAndWait(() -> {
             GamePanel game = new GamePanel(m -> { });
             game.startGame("권이건", List.of("권이건", "주성진"), 1000, 8);
-            game.handle(Message.of(Protocol.START_ROUND, 1, "달빛 아래 항구", "서하린", 100));
+            game.handle(Message.of(Protocol.START_ROUND, 1, "바위 위의 도시", "고야", 100));
             game.handle(Message.of(Protocol.ROUND_END, "권이건", 250));
             game.handle(Message.of(Protocol.START_ROUND, 2, "플레이어의 그림", "주성진", 100));
             game.handle(Message.of(Protocol.ROUND_DRAWING, 2, "1".repeat(256)));
             game.handle(Message.of(Protocol.ROUND_END, Protocol.NONE, 0));
             game.handle(Message.of(Protocol.RESULT_PLAYER, 1, "권이건", 750, 461, 1, 0, 1211, "", false));
             game.handle(Message.of(Protocol.RESULT_PLAYER, 2, "주성진", 1000, 0, 0, 0, 1000, "", false));
-            game.handle(Message.of(Protocol.RESULT_ARTWORK, 1, "달빛 아래 항구", "서하린", "명작", 461, "권이건"));
+            game.handle(Message.of(Protocol.RESULT_ARTWORK, 1, "바위 위의 도시", "고야", "명작", 461, "권이건"));
             game.handle(Message.of(Protocol.RESULT_ARTWORK, 2, "플레이어의 그림", "주성진", "보통", 180, "유찰"));
             game.handle(Message.of(Protocol.GAME_OVER, "권이건", "순위"));
 
@@ -89,13 +89,13 @@ class GamePanelTest {
         SwingUtilities.invokeAndWait(() -> {
             GamePanel game = new GamePanel(m -> { });
             game.startGame("권이건", List.of("권이건", "주성진"), 1000, 8);
-            game.handle(Message.of(Protocol.START_ROUND, 1, "달빛 아래 항구", "서하린", 100));
+            game.handle(Message.of(Protocol.START_ROUND, 1, "바위 위의 도시", "고야", 100));
             game.handle(Message.of(Protocol.ROUND_END, "권이건", 250));
-            game.handle(Message.of(Protocol.START_ROUND, 2, "붉은 정원", "한도윤", 100));
+            game.handle(Message.of(Protocol.START_ROUND, 2, "붉은 정원", "엘 그레코", 100));
             game.handle(Message.of(Protocol.ROUND_END, "주성진", 300));
 
             OwnedArtworksWindow window = game.ownedWindow();
-            assertEquals(List.of(new OwnedArtworksWindow.Owned(1, "달빛 아래 항구", "서하린", 250, null)), window.owned());
+            assertEquals(List.of(new OwnedArtworksWindow.Owned(1, "바위 위의 도시", "고야", 250, null)), window.owned());
             assertFalse(window.isVisible());
             game.info().ownedButton().doClick();
             assertTrue(window.isVisible(), "버튼으로 열기");
@@ -114,7 +114,7 @@ class GamePanelTest {
         SwingUtilities.invokeAndWait(() -> {
             GamePanel game = new GamePanel(sent::add);
             game.startGame("권이건", List.of("권이건", "주성진"), 1000, 8);
-            game.handle(Message.of(Protocol.START_ROUND, 1, "달빛 아래 항구", "서하린", 100));
+            game.handle(Message.of(Protocol.START_ROUND, 1, "바위 위의 도시", "고야", 100));
             game.handle(Message.of(Protocol.ITEMS, 1, 1, 1));
             game.handle(Message.of(Protocol.PHASE, "REVEAL", 10));
             assertTrue(game.info().certificateButton().isEnabled());
@@ -129,7 +129,7 @@ class GamePanelTest {
             assertFalse(game.info().certificateButton().isEnabled(), "다 쓰면 못 누름");
 
             game.handle(Message.of(Protocol.ITEM_RESULT, "JAMMER", "다음 라운드에"));
-            game.handle(Message.of(Protocol.START_ROUND, 2, "비 내리는 거리", "정이안", 100));
+            game.handle(Message.of(Protocol.START_ROUND, 2, "농가가 있는 모랫길", "얀 판 호이언", 100));
             assertFalse(game.certificateScroll().isVisible(), "다음 라운드면 닫힘");
         });
     }
@@ -139,7 +139,7 @@ class GamePanelTest {
         SwingUtilities.invokeAndWait(() -> {
             GamePanel game = new GamePanel(m -> { });
             game.startGame("권이건", List.of("권이건", "주성진"), 1000, 8);
-            game.handle(Message.of(Protocol.START_ROUND, 1, "달빛 아래 항구", "서하린", 100));
+            game.handle(Message.of(Protocol.START_ROUND, 1, "바위 위의 도시", "고야", 100));
             game.handle(Message.of(Protocol.PHASE, "REVEAL", 10));
             game.handle(Message.of(Protocol.ITEM_RESULT, "CERTIFICATE", "감정 결과: 진품"));
             game.setSize(1108, 785);
@@ -166,7 +166,7 @@ class GamePanelTest {
         SwingUtilities.invokeAndWait(() -> {
             GamePanel game = new GamePanel(sent::add);
             game.startGame("권이건", List.of("권이건", "주성진"), 1000, 8);
-            game.handle(Message.of(Protocol.START_ROUND, 1, "달빛 아래 항구", "서하린", 100));
+            game.handle(Message.of(Protocol.START_ROUND, 1, "바위 위의 도시", "고야", 100));
             game.handle(Message.of(Protocol.ITEMS, 1, 1, 1));
             game.handle(Message.of(Protocol.PHASE, "AUCTION", 10));
             game.handle(Message.of(Protocol.ROUND_END, "주성진", 250));
@@ -178,7 +178,7 @@ class GamePanelTest {
             game.stealPicker().buttons().get(0).doClick();
             assertEquals(Message.of(Protocol.REQ_STEAL, "주성진", 1), sent.get(sent.size() - 1));
 
-            game.handle(Message.of(Protocol.DUEL_START, 7, "RPS", "권이건", "주성진", 1, "달빛 아래 항구",
+            game.handle(Message.of(Protocol.DUEL_START, 7, "RPS", "권이건", "주성진", 1, "바위 위의 도시",
                     "가위바위보! 하나를 고르세요", "가위,바위,보", 10));
             assertTrue(game.duelWindow().isVisible());
             assertFalse(game.info().stealButton().isEnabled(), "결투 중에는 못 씀");
@@ -190,7 +190,7 @@ class GamePanelTest {
             assertTrue(game.duelWindow().status().contains("권이건 바위 : 가위 주성진"), game.duelWindow().status());
             assertEquals(1, game.gallery().artworkCount("권이건"));
             assertEquals(0, game.gallery().artworkCount("주성진"));
-            assertEquals(List.of(new OwnedArtworksWindow.Owned(1, "달빛 아래 항구", "서하린", 250, null, true)),
+            assertEquals(List.of(new OwnedArtworksWindow.Owned(1, "바위 위의 도시", "고야", 250, null, true)),
                     game.ownedWindow().owned(), "뺏어 온 작품이 보유 작품에");
         });
     }
@@ -200,7 +200,7 @@ class GamePanelTest {
         SwingUtilities.invokeAndWait(() -> {
             GamePanel game = new GamePanel(m -> { });
             game.startGame("민수", List.of("권이건", "주성진", "민수"), 1000, 8);
-            game.handle(Message.of(Protocol.DUEL_START, 3, "MATH", "권이건", "주성진", 1, "달빛 아래 항구",
+            game.handle(Message.of(Protocol.DUEL_START, 3, "MATH", "권이건", "주성진", 1, "바위 위의 도시",
                     "12 + 30 = ?", "42,41,52,43", 10));
             assertTrue(game.duelWindow().isVisible(), "관전");
             assertFalse(game.duelWindow().choiceButtons().get(0).isEnabled());
@@ -220,9 +220,9 @@ class GamePanelTest {
             assertEquals(layers.getSize(), reveal.getSize());
 
             game.startGame("alice", List.of("alice", "bob"), GameConfig.START_CASH, 8);
-            game.handle(Message.of(Protocol.START_ROUND, 1, "달빛 아래 항구", "서하린", 100));
+            game.handle(Message.of(Protocol.START_ROUND, 1, "바위 위의 도시", "고야", 100));
             assertTrue(reveal.isActive());
-            game.handle(Message.of(Protocol.START_ROUND, 2, "비 내리는 거리", "정이안", 100));
+            game.handle(Message.of(Protocol.START_ROUND, 2, "농가가 있는 모랫길", "얀 판 호이언", 100));
             assertTrue(reveal.isActive());
 
             game.stop();
@@ -235,7 +235,7 @@ class GamePanelTest {
         SwingUtilities.invokeAndWait(() -> {
             GamePanel game = new GamePanel(m -> { });
             game.startGame("권이건", List.of("권이건", "주성진", "민수", "영희"), 1000, 8);
-            game.handle(Message.of(Protocol.START_ROUND, 1, "달빛 아래 항구", "서하린", 100));
+            game.handle(Message.of(Protocol.START_ROUND, 1, "바위 위의 도시", "고야", 100));
             game.handle(Message.of(Protocol.PHASE, "AUCTION", 20));
             // 화면 절반에 붙인 창 → 넓은 창 → 다시 좁은 창
             for (int[] size : new int[][] {{719, 822}, {1108, 785}, {719, 822}}) {

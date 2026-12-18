@@ -28,13 +28,27 @@ final class ArtworkCanvas extends JPanel {
     void showArtwork(String title, String artist) {
         playerDrawing = null;
         artworkIndex = indexOf(title, artist);
+        // 그림마다 비율이 달라 액자 크기를 다시 잡는다
+        revalidate();
         repaint();
     }
 
     void showDrawing(PixelDrawing drawing) {
         playerDrawing = Objects.requireNonNull(drawing, "drawing");
         artworkIndex = -1;
+        revalidate();
         repaint();
+    }
+
+    /** 지금 그림의 가로/세로 비율 (액자를 그림에 맞춘다). 픽셀 그림은 정사각형, 그림이 없으면 4:3 */
+    double aspect() {
+        if (playerDrawing != null) {
+            return 1.0;
+        }
+        if (artworkIndex >= 0 && artworkIndex < ARTWORK_IMAGES.length) {
+            return ARTWORK_IMAGES[artworkIndex].getWidth() / (double) ARTWORK_IMAGES[artworkIndex].getHeight();
+        }
+        return 4 / 3.0;
     }
 
     void clear() {
@@ -52,11 +66,20 @@ final class ArtworkCanvas extends JPanel {
         Graphics2D g = (Graphics2D) graphics.create();
         try {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            int width = Math.min(getWidth(), getHeight() * 4 / 3);
-            int height = width * 3 / 4;
-            g.translate((getWidth() - width) / 2, (getHeight() - height) / 2);
-            g.scale(width / 240.0, height / 180.0);
-            paintPicture(g, artworkIndex, playerDrawing);
+            // 액자가 그림 비율에 맞으므로 여백 없이 꽉 채운다 (#114)
+            double aspect = aspect();
+            int width = (int) Math.min(getWidth(), Math.round(getHeight() * aspect));
+            int height = (int) Math.round(width / aspect);
+            int x = (getWidth() - width) / 2;
+            int y = (getHeight() - height) / 2;
+            if (playerDrawing != null) {
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+                g.translate(x, y);
+                PixelCanvas.paintDrawing(g, playerDrawing, width, height);
+            } else {
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                g.drawImage(ARTWORK_IMAGES[artworkIndex], x, y, width, height, null);
+            }
         } finally {
             g.dispose();
         }
@@ -102,10 +125,11 @@ final class ArtworkCanvas extends JPanel {
                 if (input == null) {
                     throw new IllegalStateException("Missing artwork image resource: " + resource);
                 }
-                images[i] = ImageIO.read(input);
-                if (images[i] == null) {
+                BufferedImage image = ImageIO.read(input);
+                if (image == null) {
                     throw new IllegalStateException("Unsupported artwork image resource: " + resource);
                 }
+                images[i] = trimDarkEdges(image);
             } catch (IOException e) {
                 throw new IllegalStateException("Unable to load artwork image resource: " + resource, e);
             }
@@ -113,9 +137,66 @@ final class ArtworkCanvas extends JPanel {
         return images;
     }
 
+    /** 이 밝기보다 어두운 줄은 사진 가장자리의 검은 테두리로 본다 */
+    private static final int DARK_EDGE = 28;
+
+    /** 미술관 사진 가장자리의 검은 테두리를 잘라낸다 (#114). 그림 안쪽까지는 자르지 않는다 */
+    static BufferedImage trimDarkEdges(BufferedImage image) {
+        int w = image.getWidth();
+        int h = image.getHeight();
+        int maxX = w / 12;
+        int maxY = h / 12;
+        int left = 0;
+        while (left < maxX && darkColumn(image, left)) {
+            left++;
+        }
+        int right = 0;
+        while (right < maxX && darkColumn(image, w - 1 - right)) {
+            right++;
+        }
+        int top = 0;
+        while (top < maxY && darkRow(image, top)) {
+            top++;
+        }
+        int bottom = 0;
+        while (bottom < maxY && darkRow(image, h - 1 - bottom)) {
+            bottom++;
+        }
+        if (left + right + top + bottom == 0) {
+            return image;
+        }
+        // 가장자리 한 줄은 테두리와 섞여 있으므로 1픽셀 더
+        left = left > 0 ? left + 1 : 0;
+        right = right > 0 ? right + 1 : 0;
+        top = top > 0 ? top + 1 : 0;
+        bottom = bottom > 0 ? bottom + 1 : 0;
+        return image.getSubimage(left, top, w - left - right, h - top - bottom);
+    }
+
+    private static boolean darkColumn(BufferedImage image, int x) {
+        long sum = 0;
+        int n = 0;
+        for (int y = 0; y < image.getHeight(); y += 4, n++) {
+            sum += brightness(image.getRGB(x, y));
+        }
+        return sum / n < DARK_EDGE;
+    }
+
+    private static boolean darkRow(BufferedImage image, int y) {
+        long sum = 0;
+        int n = 0;
+        for (int x = 0; x < image.getWidth(); x += 4, n++) {
+            sum += brightness(image.getRGB(x, y));
+        }
+        return sum / n < DARK_EDGE;
+    }
+
+    private static int brightness(int rgb) {
+        return (((rgb >> 16) & 0xFF) * 3 + ((rgb >> 8) & 0xFF) * 6 + (rgb & 0xFF)) / 10;
+    }
+
+    /** 작은 그림 칸: 비율을 지키고 남는 칸은 비워 둔다 (카드 배경이 보이게) */
     private static void paintArtwork(Graphics2D g, BufferedImage image) {
-        g.setColor(Theme.WALL);
-        g.fillRect(0, 0, 240, 180);
         double scale = Math.min(240.0 / image.getWidth(), 180.0 / image.getHeight());
         int width = (int) Math.round(image.getWidth() * scale);
         int height = (int) Math.round(image.getHeight() * scale);
