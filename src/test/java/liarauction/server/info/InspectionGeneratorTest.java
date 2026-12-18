@@ -111,7 +111,7 @@ class InspectionGeneratorTest {
                     .equals(text.split("예상")[0])), "플레이어 전용 문장이어야 함: " + text);
         }
         // 일반 작품은 기존 문장 그대로
-        Artwork normal = new Artwork(3, "달빛 아래 항구", "서하린", Grade.NORMAL, 201);
+        Artwork normal = new Artwork(3, "바위 위의 도시", "고야", Grade.NORMAL, 201);
         assertTrue(InspectionTexts.rumors(normal) == InspectionTexts.RUMORS);
         assertTrue(InspectionTexts.certificates(normal) == InspectionTexts.CERTIFICATES);
         for (Grade g : Grade.values()) {

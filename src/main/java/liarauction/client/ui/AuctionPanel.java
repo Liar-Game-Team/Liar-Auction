@@ -418,8 +418,10 @@ public final class AuctionPanel extends JPanel {
                 int extraH = in.top + in.bottom;
                 int w = parent.getWidth() - extraW;
                 int h = parent.getHeight() - extraH;
-                int pw = Math.max(0, Math.min(w, h * 4 / 3));
-                int ph = pw * 3 / 4;
+                // 액자를 그림 비율에 맞춰 양옆·위아래에 검은 여백이 생기지 않게 (#114)
+                double aspect = canvas.aspect();
+                int pw = (int) Math.max(0, Math.min(w, Math.round(h * aspect)));
+                int ph = (int) Math.round(pw / aspect);
                 frame.setBounds((parent.getWidth() - pw - extraW) / 2, (parent.getHeight() - ph - extraH) / 2,
                         pw + extraW, ph + extraH);
             }
