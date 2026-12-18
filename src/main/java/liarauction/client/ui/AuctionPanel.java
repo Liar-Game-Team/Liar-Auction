@@ -201,13 +201,15 @@ public final class AuctionPanel extends JPanel {
         try {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            int d = Math.max(52, Math.min(84, art.height / 3));
-            int x = art.x + art.width - d - 8;
-            int y = art.y + 8;
+            // 창이 좁아 그림이 작으면 같이 줄여서 그림을 너무 가리지 않게
+            int d = Math.max(30, Math.min(84, art.height / 3));
+            int gap = Math.min(8, d / 6);
+            int x = art.x + art.width - d - gap;
+            int y = art.y + gap;
             g.setColor(new Color(0x16, 0x10, 0x0E, 225));
             g.fillOval(x, y, d, d);
             g.setColor(ALERT);
-            g.setStroke(new BasicStroke(4f));
+            g.setStroke(new BasicStroke(d < 50 ? 2.5f : 4f));
             g.drawOval(x, y, d, d);
             g.setFont(Theme.NUMBER.deriveFont(java.awt.Font.BOLD, d * 0.62f));
             FontMetrics m = g.getFontMetrics();
@@ -215,12 +217,12 @@ public final class AuctionPanel extends JPanel {
             g.drawString(number, x + (d - m.stringWidth(number)) / 2, y + (d - m.getHeight()) / 2 + m.getAscent());
 
             String why = countdown.idleFirst() ? "추가 입찰이 없으면 낙찰" : "곧 경매가 끝납니다";
-            g.setFont(Theme.BOLD.deriveFont(15f));
+            g.setFont(Theme.BOLD.deriveFont(Math.max(11f, Math.min(15f, art.width / 14f))));
             m = g.getFontMetrics();
             int w = m.stringWidth(why) + 22;
             int h = m.getHeight() + 8;
             int px = art.x + (art.width - w) / 2;
-            int py = art.y + art.height - h - 8;
+            int py = art.y + art.height - h - gap;
             g.setColor(new Color(0x16, 0x10, 0x0E, 225));
             g.fillRoundRect(px, py, w, h, h, h);
             g.setColor(ALERT);

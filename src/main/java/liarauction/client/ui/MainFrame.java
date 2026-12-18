@@ -48,7 +48,7 @@ public final class MainFrame extends JFrame {
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         setSize(1120, 820);
         // 화면 절반에 붙여도 되게 (#95, #114). 좁은 창은 작품 글자를 그림 아래로 내린다
-        setMinimumSize(new java.awt.Dimension(720, 680));
+        setMinimumSize(new java.awt.Dimension(720, 720));
         setLocationByPlatform(true);
 
         root.add(loginPanel, LOGIN);
