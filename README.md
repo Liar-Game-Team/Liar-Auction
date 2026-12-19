@@ -47,6 +47,16 @@
 봇은 실제 덱·소문 정확도·입찰 판정을 사용하고, 소문 등급의 기대 가치와 플레이어별 위험 성향으로 입찰합니다.
 점수 차이는 현금과 보유 작품 가치만 포함하며 히든 미션 보너스는 제외합니다. 단계 시간 조정은 #14·#20과 함께 별도 검토합니다.
 
+### Eclipse에서 열기
+저장소에 Eclipse 프로젝트 설정(`.project`, `.classpath`, `.settings/`)이 들어 있습니다.
+
+1. `File → Import → General → Existing Projects into Workspace`에서 이 폴더를 고릅니다.
+2. 서버: `src/main/java/liarauction/server/ServerMain.java` → `Run As → Java Application`
+3. 클라이언트: `src/main/java/liarauction/client/ClientMain.java` → `Run As → Java Application` (사람 수만큼 실행)
+4. 테스트: `src/test/java` → `Run As → JUnit Test` (Eclipse에 들어 있는 JUnit 5 사용)
+
+소스 인코딩은 UTF-8, 컴파일 수준은 Java 17로 설정되어 있습니다. Gradle 프로젝트로 가져와도(`Existing Gradle Project`) 됩니다.
+
 ### 코드 구조
 | 패키지 | 내용 | 담당 |
 | :--- | :--- | :--- |
